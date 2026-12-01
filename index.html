@@ -605,7 +605,11 @@ function setHl(ids){ids=ids||[];if(ids.join()===hl.join())return;hl=ids;draw();m
 // panel state: .on = selected (clicked or focused), .hov = currently previewed on the map
 function markPanel(){for(const el of document.querySelectorAll('#pane [data-hl]')){if(el.tagName==='INPUT')continue;const ids=el.dataset.hl?el.dataset.hl.split(',').map(Number):[];
   el.classList.toggle('on',ids.some(i=>focusHl.includes(i)));el.classList.toggle('hov',!focusHl.length||!ids.some(i=>focusHl.includes(i))?ids.some(i=>hl.includes(i)):false)}}
-function select(ids){focusHl=ids||[];hl=[];setHl(focusHl);markPanel()}
+function select(ids){focusHl=ids||[];
+  // picking something that is only inbound or only outbound switches the map to that direction (unless it shows both)
+  const dirs=new Set(focusHl.map(i=>(S.routes.find(r=>r.id===i)||{}).dir).filter(Boolean));
+  if(dirs.size===1&&fdir!=='both'){const d=[...dirs][0];if(d!==fdir){fdir=d;viewSync()}}
+  hl=[];setHl(focusHl);markPanel()}
 function updateLive(){for(const el of document.querySelectorAll('[data-tot]')){const[s,d]=el.dataset.tot.split(':');el.textContent=f1(sum(kinds('od').map(o=>dget(+s,o.id,d,S.byPeak?distP:'AM'))))+'%'}
   const w=$('#warn');if(w)w.innerHTML=warnHtml();const ot=$('#otab');if(ot)ot.innerHTML=otabHtml()}
 side.addEventListener('mouseover',e=>{const ids=hlIds(e.target);if(ids)setHl(ids)});

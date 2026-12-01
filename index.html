@@ -123,7 +123,14 @@ svg .ap.ov{fill:var(--acc)}
 .dist tr.od td{border-bottom:0;padding-top:8px}
 .dist tr.od td:first-child{font-weight:600;white-space:nowrap}
 .dist tr.pp td{padding:0 6px 8px;font-size:13px;color:var(--mute)}
-.dist tr.hl td{background:var(--accs)}
+.dist tr[data-hl],.pl[data-hl]{cursor:pointer}
+.dist tr.hov td,.pl.hov{background:light-dark(#fff4ee,#2a1c15)}
+.dist tr.on td{background:var(--accs)}
+.dist tr.od.on td:first-child,.dist tr.pp.on td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
+.pl{border-radius:6px;padding:2px 6px}
+.pl.on{background:var(--acc);color:#fff}
+.pl.on .d,.pl.on span{color:#fff}
+.pl.on button{background:#fff;color:#111;border-color:#fff}
 .dist tr.tot th{border-bottom:0}
 .pl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:2px 0;cursor:pointer}
 .pl .d{font-weight:600;color:var(--ink);min-width:28px}
@@ -389,7 +396,7 @@ function doUndo(){if(!undo.length){toast('Nothing to undo');return}S=JSON.parse(
 document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();return}
   const m={v:'select',i:'int',l:'link',o:'od',s:'site',p:'route',d:'del'}[e.key.toLowerCase()];if(m&&!e.ctrlKey&&!e.metaKey){setMode(m);return}
-  if(e.key==='Escape'){pend=null;draft=null;draw()}
+  if(e.key==='Escape'){pend=null;draft=null;select([])}
   if((e.key==='Delete'||e.key==='Backspace')&&sel){delNode(sel);render()}});
 
 // ---------- side panel
@@ -481,7 +488,7 @@ function outputPane(){
   ${showJson?`<textarea id="js"></textarea>`:''}`}
 function renderSide(){if(tab==='dist'&&!S.routes.length&&kinds('od').length&&kinds('site').length)generate(true);
   for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.t===tab);
-  $('#pane').innerHTML=tab==='setup'?setupPane():tab==='dist'?distPane():outputPane()}
+  $('#pane').innerHTML=tab==='setup'?setupPane():tab==='dist'?distPane():outputPane();markPanel()}
 function render(){draw();renderSide();save()}
 
 function setField(el){const[t,a,b,c]=el.dataset.f.split(':'),v=el.type==='checkbox'?el.checked:el.value;
@@ -494,10 +501,14 @@ function setField(el){const[t,a,b,c]=el.dataset.f.split(':'),v=el.type==='checkb
   else if(t==='sym'){S.sym=v;if(!v)for(const k in S.dist)S.dist[k].out=S.dist[k].in}
   else S[t]=v}
 const side=$('#side'),hlIds=el=>{const x=el&&el.closest('[data-hl]');return x&&x.dataset.hl?x.dataset.hl.split(',').map(Number):null};
-function setHl(ids){ids=ids||[];if(ids.join()===hl.join())return;hl=ids;draw()}
+function setHl(ids){ids=ids||[];if(ids.join()===hl.join())return;hl=ids;draw();markPanel()}
+// panel state: .on = selected (clicked or focused), .hov = currently previewed on the map
+function markPanel(){for(const el of document.querySelectorAll('#pane [data-hl]')){if(el.tagName==='INPUT')continue;const ids=el.dataset.hl?el.dataset.hl.split(',').map(Number):[];
+  el.classList.toggle('on',ids.some(i=>focusHl.includes(i)));el.classList.toggle('hov',!focusHl.length||!ids.some(i=>focusHl.includes(i))?ids.some(i=>hl.includes(i)):false)}}
+function select(ids){focusHl=ids||[];hl=[];setHl(focusHl);markPanel()}
 side.addEventListener('mouseover',e=>{const ids=hlIds(e.target);if(ids)setHl(ids)});
 side.addEventListener('mouseleave',()=>setHl(focusHl));
-side.addEventListener('focusin',e=>{if(e.target.dataset.f)pre=JSON.stringify(S);const ids=hlIds(e.target);if(ids){focusHl=ids;setHl(ids)}});
+side.addEventListener('focusin',e=>{if(e.target.dataset.f)pre=JSON.stringify(S);const ids=hlIds(e.target);if(ids)select(ids)});
 side.addEventListener('input',e=>{const el=e.target;if(!el.dataset.f||el.tagName==='SELECT'||el.type==='checkbox')return;setField(el);draw();updateLive();save()});
 side.addEventListener('change',e=>{const el=e.target;
   if(el.dataset.a==='file'){const f=el.files[0];if(f)f.text().then(t=>load(t));return}
@@ -505,7 +516,9 @@ side.addEventListener('change',e=>{const el=e.target;
   if(el.tagName==='SELECT'||el.type==='checkbox'){snap();setField(el);pre=null;render();return}
   if(pre&&pre!==JSON.stringify(S))undo.push(pre);pre=JSON.stringify(S);save()});
 side.addEventListener('click',e=>{const tb=e.target.closest('[data-t]');if(tb){tab=tb.dataset.t;renderSide();return}
-  const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,r=S.routes.find(x=>x.id===+b.dataset.r);
+  const b=e.target.closest('button[data-a]');
+  if(!b){if(!e.target.closest('input,select,label')){const ids=hlIds(e.target);if(ids)select(ids)}return}
+  const a=b.dataset.a,r=S.routes.find(x=>x.id===+b.dataset.r);
   if(a==='gen'){snap();if(generate()){hl=focusHl=[];render();toast('Paths regenerated: shortest legal route for every pair')}else undo.pop()}
   else if(a==='draw'){setMode('route');toast('Click an O/D or site access to start the path')}
   else if(a==='alt'){const s=+b.dataset.s,o=+b.dataset.o,d=b.dataset.d,p=alternative(s,o,d);if(!p){toast('No other legal path for this pair; draw one with the Path tool');return}

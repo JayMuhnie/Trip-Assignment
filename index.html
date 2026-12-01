@@ -537,7 +537,7 @@ function xlsx(){if(!window.XLSX){toast('Excel library could not load; check your
     for(const k in n.turnOv||{}){const[f,t]=k.split('>');aoa.push([lab(n),lab(N(+f)),'Turn to '+lab(N(+t))+' set to '+TURNS[n.turnOv[k]]])}}
   const ws=X.aoa_to_sheet(aoa);for(const[r,c]of pctCells){const cell=ws[X.encode_cell({r,c})];if(cell)cell.z='0.0%'}
   ws['!cols']=[{wch:22},{wch:16},{wch:16},{wch:14},{wch:10},{wch:40}];X.book_append_sheet(wb,ws,'Inputs');
-  XLSX.writeFile(wb,`site-trip-assignment-${today()}.xlsx`)}
+  saveFile(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`trip-assignment-${today()}.xlsx`,'Excel workbook','.xlsx')}
 function otabHtml(){const rows=table(),k=outMode==='vol'?2:1;
   return`<div class="scroll"><table class="out"><tr>${rows[0].map((x,i)=>`<th class="${i>=k?'num':''}">${esc(x)}</th>`).join('')}</tr>
   ${rows.slice(1).map(r=>`<tr class="${r[1]==='PM'?'pm':''}">${r.map((x,i)=>`<td class="${i>=k?'num':''}${i>=k&&parseFloat(x)===0?' z':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>
@@ -598,11 +598,16 @@ side.addEventListener('click',e=>{const tb=e.target.closest('[data-t]');if(tb){t
   else if(a==='om'){outMode=b.dataset.m;renderSide()}
   else if(a==='copy')copy(table().slice(1).map(r=>r.join('\t')).join('\n'),'Table copied: paste into your sheet')
   else if(a==='xlsx')xlsx()
-  else if(a==='sv')dl(JSON.stringify(S,null,1),`trip-assignment-${today()}.json`,'application/json')
+  else if(a==='sv')saveFile(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),`trip-assignment-${today()}.json`,'Trip assignment project','.json')
   else if(a==='ex'){snap();example();fit();render();toast('Example loaded')}
   else if(a==='new'){snap();const k=S.anchor;S=blank();S.anchor=k;sel=selL=pend=null;hl=focusHl=[];draft=null;openPair=null;fit();render()}});
 const today=()=>new Date().toISOString().slice(0,10);
-function dl(text,name,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+// ask where to save (Chrome/Edge); browsers without a save dialog get a normal download
+async function saveFile(blob,name,desc,ext){
+  if(window.showSaveFilePicker){try{const fh=await showSaveFilePicker({suggestedName:name,types:[{description:desc,accept:{[blob.type]:[ext]}}]});
+      const w=await fh.createWritable();await w.write(blob);await w.close();toast('Saved '+fh.name);return}
+    catch(e){if(e.name==='AbortError')return}}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function copy(t,msg){navigator.clipboard.writeText(t).then(()=>toast(msg),()=>{showJson=true;renderSide();const ta=$('#js');ta.value=t;ta.select();toast('Clipboard blocked: the table is selected below, press Ctrl+C')})}
 function load(t){try{const o=JSON.parse(t);if(!o||!Array.isArray(o.nodes)||!Array.isArray(o.links))throw 0;snap();S={...blank(),...o};sel=selL=pend=null;hl=focusHl=[];draft=null;showJson=false;fit();render();toast('Project loaded')}catch(e){toast('That file is not a saved project')}}
 

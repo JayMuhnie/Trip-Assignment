@@ -12,13 +12,14 @@
 <style>
 /* VOICE: a working engineering tool, calm and exact, nothing decorative
    IDEA: a drafting table: a gridded sketch sheet on the left, the analysis sheet on the right
-   PICTURE: the network canvas itself, with orange flow bands showing assigned site trips
-   COLOUR and TYPE: aluminium ground, black ink, one orange pointer colour; Geist throughout
-   LAYOUT: canvas fills the left, a tabbed sheet (Setup, Routes, Output) on the right; stacks below 900px */
+   PICTURE: the network canvas itself, with teal flow bands showing assigned site trips
+   COLOUR and TYPE: sand ground, deep ink, teal for data and actions, coral only for the highlighted path; Geist throughout
+   LAYOUT: canvas fills the left, a tabbed sheet (Trip Gen, Distribution, Output) on the right; stacks below 900px */
 :root{color-scheme:light dark;
---bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f7f7f8,#1b1d20);--sheet:light-dark(#ffffff,#202327);
---ink:light-dark(#111214,#e9eaec);--mute:light-dark(#5f646b,#9aa0a7);--line:light-dark(#cdd0d5,#30343a);
---road:light-dark(#c4c8ce,#3a3f46);--grid:light-dark(#dfe1e4,#1f2226);--acc:#ff4f00;--accs:light-dark(#ffe3d6,#3a2015);
+--bg:light-dark(#ece3d3,#171612);--panel:light-dark(#f7f1e6,#211f1a);--sheet:light-dark(#fffcf6,#28261f);
+--ink:light-dark(#1d2a2b,#efe8d8);--mute:light-dark(#6e6757,#a59d8c);--line:light-dark(#dcd1bd,#3a372e);
+--road:light-dark(#d3c7b1,#4a463b);--grid:light-dark(#efe7d8,#211f1a);--acc:light-dark(#0f766e,#2bb3a3);--accs:light-dark(#d6ebe7,#163430);
+--hi:light-dark(#e0703f,#f08a5d);--his:light-dark(#fbe2d4,#3e2619);
 --ok:light-dark(#1d7a3e,#5fd38b);--bad:light-dark(#c42a12,#ff7a5c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -125,8 +126,9 @@ svg .ns{fill:var(--acc)}
 svg .nn{font-size:12px;fill:var(--mute);text-anchor:middle;paint-order:stroke;stroke:var(--sheet);stroke-width:4px}
 svg .ring{fill:none;stroke:var(--acc);stroke-width:2.5}
 svg .pend{fill:none;stroke:var(--acc);stroke-width:2;stroke-dasharray:4 3}
-svg .rsel{fill:none;stroke:var(--acc);stroke-width:24;stroke-linejoin:round;stroke-linecap:round;opacity:.3}
-svg .rdraft{fill:none;stroke:var(--acc);stroke-width:5;stroke-dasharray:8 6;stroke-linejoin:round}
+svg .rsel{fill:none;stroke:var(--hi);stroke-width:26;stroke-linejoin:round;stroke-linecap:round;opacity:.32}
+svg.dim .fl{opacity:.18}svg.dim .fv{opacity:.3}svg.dim .fl.on{opacity:1}svg.dim .fv.on{opacity:1}
+svg .rdraft{fill:none;stroke:var(--hi);stroke-width:5;stroke-dasharray:8 6;stroke-linejoin:round}
 svg .ap{font-size:11px;font-weight:600;fill:var(--mute);text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:var(--sheet);stroke-width:3px}
 svg .ap.ov{fill:var(--acc)}
 @media(max-width:900px){.app{grid-template-columns:1fr;height:auto}.cw{height:62vh}.side{min-height:520px}}
@@ -142,11 +144,11 @@ svg .ap.ov{fill:var(--acc)}
 .dist tr.od td:first-child{font-weight:600;white-space:nowrap}
 .dist tr.pp td{padding:0 6px 8px;font-size:13px;color:var(--mute)}
 .dist tr[data-hl],.pl[data-hl]{cursor:pointer}
-.dist tr.hov td,.pl.hov{background:light-dark(#fff4ee,#2a1c15)}
-.dist tr.on td{background:var(--accs)}
-.dist tr.od.on td:first-child,.dist tr.pp.on td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
+.dist tr.hov td,.pl.hov{background:color-mix(in srgb,var(--his) 55%,transparent)}
+.dist tr.on td{background:var(--his)}
+.dist tr.od.on td:first-child,.dist tr.pp.on td:first-child{box-shadow:inset 4px 0 0 var(--hi)}
 .pl{border-radius:6px;padding:2px 6px}
-.pl.on{background:var(--acc);color:#fff}
+.pl.on{background:var(--hi);color:#fff}
 .pl.on .d,.pl.on span{color:#fff}
 .pl.on button{background:#fff;color:#111;border-color:#fff}
 .dist tr.tot th{border-bottom:0}
@@ -159,8 +161,8 @@ svg .odl{font-size:12px;font-weight:600;fill:var(--acc);text-anchor:middle;paint
 svg .rsel.out{stroke-dasharray:16 12;stroke-linecap:butt}
 
 .delb{position:absolute;z-index:3;display:none;min-height:28px;padding:0 10px;border:0;border-radius:6px;background:var(--bad);color:#fff;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
-svg .lsel{stroke:var(--acc);stroke-width:20;opacity:.35;stroke-linecap:round}
-.warn{background:light-dark(#fff0ec,#3a1d16);border:1px solid var(--bad);border-radius:8px;padding:8px 10px;font-size:14px;margin-bottom:12px}
+svg .lsel{stroke:var(--hi);stroke-width:20;opacity:.35;stroke-linecap:round}
+.warn{background:light-dark(#fbe9e4,#3a1d16);border:1px solid var(--bad);border-radius:8px;padding:8px 10px;font-size:14px;margin-bottom:12px}
 .warn summary{cursor:pointer}.warn ul{margin:6px 0 0;padding-left:18px}
 .ihead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .ihead h2{margin:0;font-size:16px;color:var(--ink);white-space:nowrap}
@@ -330,17 +332,20 @@ function draw(){
   sv.classList.toggle('sel',mode==='select');
   const{flow}=calc(),src=f=>unit==='pct'?f.pct:f[period],fv=k=>{const f=flow[k];if(!f)return 0;const v=src(f);return fdir==='both'?v.in+v.out:v[fdir]};
   let mx=0;for(const k in flow)mx=Math.max(mx,fv(k));
+  const onK=new Set();for(const id of hl){const r=S.routes.find(r=>r.id===id);if(r&&(fdir==='both'||r.dir===fdir))for(let i=0;i<r.path.length-1;i++)onK.add(r.path[i]+'>'+r.path[i+1])}
+  sv.classList.toggle('dim',onK.size>0);
   let h=`<defs><pattern id="gr" width="${G}" height="${G}" patternUnits="userSpaceOnUse"><path d="M${G} 0H0V${G}" fill="none" class="gl"/></pattern>
   <marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0L10 5L0 10z" class="ahp"/></marker></defs>
   <rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.h}" fill="${S.map?'transparent':'url(#gr)'}"/>`;
   for(const l of S.links){const a=N(l.a),b=N(l.b);if(selL===l.a+'-'+l.b)h+=`<line class="lsel" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;h+=`<line class="rd" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`}
-  for(const id of hl){const r=S.routes.find(r=>r.id===id);if(r&&r.path.every(N))h+=`<polyline class="rsel ${r.dir}" points="${r.path.map(i=>N(i).x+','+N(i).y).join(' ')}"/>`}
+  for(const id of hl){const r=S.routes.find(r=>r.id===id);if(r&&r.path.every(N)&&(fdir==='both'||r.dir===fdir||!hl.some(j=>{const x=S.routes.find(q=>q.id===j);return x&&x.dir===fdir})))h+=`<polyline class="rsel ${r.dir}" points="${r.path.map(i=>N(i).x+','+N(i).y).join(' ')}"/>`}
   let labels='';
   for(const l of S.links)for(const[u,v]of[[l.a,l.b],[l.b,l.a]]){const val=fv(u+'>'+v);if(!(val>0.001))continue;
     const a=N(u),b=N(v),dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux,w=2+9*val/(mx||1),o=10+w/2,tr=Math.min(24,L/3);
-    h+=`<line class="fl" stroke-width="${w}" marker-end="url(#ah)" x1="${a.x+ux*tr+nx*o}" y1="${a.y+uy*tr+ny*o}" x2="${b.x-ux*(tr+6)+nx*o}" y2="${b.y-uy*(tr+6)+ny*o}"/>`;
+    const on=onK.has(u+'>'+v)?' on':'';
+    h+=`<line class="fl${on}" stroke-width="${w}" marker-end="url(#ah)" x1="${a.x+ux*tr+nx*o}" y1="${a.y+uy*tr+ny*o}" x2="${b.x-ux*(tr+6)+nx*o}" y2="${b.y-uy*(tr+6)+ny*o}"/>`;
     const t=unit==='pct'?f1(val)+'%':val>=10||Number.isInteger(+f1(val))?Math.round(val):f1(val);
-    labels+=`<text class="fv" x="${(a.x+b.x)/2+nx*(o+w/2+10)}" y="${(a.y+b.y)/2+ny*(o+w/2+10)}">${t}</text>`}
+    labels+=`<text class="fv${on}" x="${(a.x+b.x)/2+nx*(o+w/2+10)}" y="${(a.y+b.y)/2+ny*(o+w/2+10)}">${t}</text>`}
   h+=labels;
   for(const l of S.links){const a=N(l.a),b=N(l.b);h+=`<line class="hit" data-l="${l.a}-${l.b}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`}
   if(draft&&draft.length)h+=`<polyline class="rdraft" points="${draft.map(i=>N(i).x+','+N(i).y).join(' ')}"/>`;

@@ -1,7 +1,7 @@
 # Site Trip Assigner
 
 A single-page tool for assigning site-generated trips to a study-area network for Transportation Impact Assessments.
-You draw the network, mark the site accesses and O/D points, set the distribution for each Site ↔ O/D pair, then paste turning-movement volumes into the analysis sheet.
+You draw the roads, mark the site access, set the distribution to each OD, then paste turning-movement volumes into the analysis sheet.
 
 Everything runs in the browser. There is no build step and no server code. Project data stays on the user's machine, either in browser storage or in saved `.json` project files.
 
@@ -27,8 +27,10 @@ Everything runs in the browser. There is no build step and no server code. Proje
 
 ## How to use
 
-1. **Draw:** the Intersection, Road, O/D and Site access tools (keys I, L, O, S). With the Road tool, clicking empty grid chains a new intersection. The Map button toggles an OpenStreetMap background, and the address box jumps the view to a location.
-2. **Number:** intersections, O/Ds and accesses are numbered automatically. Click an intersection to change its number to match your count IDs, or to override an approach direction or turn.
-3. **Trips:** on the Setup tab, enter the AM/PM inbound and outbound vehicle trips.
-4. **Distribution:** on the Distribution tab, enter the % of site trips for each Site ↔ O/D pair. Hovering over a row or typing in it highlights its path on the map. Use "+ alt" to split a pair across two paths, and Regenerate paths after editing the network.
-5. **Output:** set the movement column order to match your sheet, then click Copy table for Excel or Download Excel.
+1. **Draw:** with the Draw tool (D), click to lay out roads. Click a road to add an intersection on it. Road ends at the study-area edge become ODs automatically. The Map button toggles an OpenStreetMap background.
+2. **Access:** with the Access tool (A), click the road end that leads into the site, or click empty space and connect it with Draw.
+3. **Intersections:** click one to change its number to match your count ID, or to override an approach direction. Turn overrides are under "Turns".
+4. **Inputs tab:** enter the AM/PM inbound and outbound vehicle trips and the % for each OD. Paths are kept up to date automatically. Click an OD to see its paths or split it with "+ alt".
+5. **Output tab:** set your movement column order once (it's remembered), then use Copy table (numbers only) or Download Excel.
+
+To delete something, select it and press Delete, or use the red Delete button next to it.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Site Trip Assigner</title>
+<title>Trip Assignment</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -24,10 +24,15 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
-.top{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:14px max(2vw,14px) 10px}
-.top h1{font-size:22px;line-height:1.1;margin:0;font-weight:600}
-.top p{margin:0;color:var(--mute);font-size:14px}
-.app{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,30vw,420px);gap:12px;padding:0 max(2vw,14px) 14px;height:calc(100vh - 58px);min-height:560px}
+.top{padding:14px max(2vw,14px) 12px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;flex:none}
+.lg-bg{fill:var(--ink)}.lg-rd{fill:none;stroke:light-dark(#5b5f66,#8a8f96);stroke-width:5;stroke-linejoin:round}
+.lg-fl{fill:none;stroke:var(--acc);stroke-width:2.6;stroke-linejoin:round}.lg-ah{fill:none;stroke:var(--acc);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.lg-nd{fill:var(--sheet)}.lg-od{fill:none;stroke:var(--sheet);stroke-width:1.6}
+.top h1{font-size:24px;line-height:1.1;margin:0;font-weight:600;letter-spacing:-.02em}
+.top p{margin:2px 0 0;color:var(--mute);font-size:13.5px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,30vw,420px);gap:12px;padding:0 max(2vw,14px) 14px;height:calc(100vh - 70px);min-height:560px}
 .stage{display:flex;flex-direction:column;background:var(--sheet);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .tools{display:flex;flex-wrap:wrap;gap:8px 12px;padding:8px;border-bottom:1px solid var(--line);align-items:center;justify-content:space-between}
 .seg3{display:flex;flex-wrap:wrap}
@@ -41,6 +46,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .view{position:absolute;z-index:2;right:10px;top:10px;display:flex;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 6px}
 .view span{font-size:13px;color:var(--mute);padding:0 2px}
 .seg3.sm button{min-height:30px;padding:0 9px;font-size:13px}
+.seg3 button:disabled{opacity:.4;cursor:default}
+.seg3 button[hidden]{display:none}
+.seg3 button[hidden]+button{border-radius:7px 0 0 7px;margin-left:0}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .cw{position:relative;flex:1;min-height:420px}
@@ -164,7 +172,10 @@ details.turns{margin-top:10px}details.turns summary{cursor:pointer;color:var(--m
 </style>
 </head>
 <body>
-<header class="top"><h1>Site trip assigner</h1><p>Draw the roads, mark the site access, set the OD distribution, then paste movement volumes into your analysis sheet.</p></header>
+<header class="top">
+  <div class="brand"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" class="lg-bg"/><path d="M8 30H20V12" class="lg-rd"/><path d="M8 30H20V12" class="lg-fl"/><path d="M15 15L20 9L25 15" class="lg-ah"/><circle cx="20" cy="30" r="3.4" class="lg-nd"/><rect x="5" y="27" width="6" height="6" rx="1.2" class="lg-od"/></svg>
+  <div><h1>Trip Assignment</h1><p>Draw the roads, mark the site access, set the OD distribution, then paste movement volumes into your analysis sheet.</p></div></div>
+</header>
 <main class="app">
   <section class="stage">
     <div class="tools" id="tools">
@@ -179,11 +190,12 @@ details.turns{margin-top:10px}details.turns summary{cursor:pointer;color:var(--m
         <button id="und" title="Undo (Ctrl+Z)">Undo</button>
       </div>
     </div>
-    <div class="cw" id="cw"><div id="map"></div><form class="loc" id="loc"><input id="q" type="text" placeholder="Go to address or intersection" aria-label="Find a location"><button type="submit">Go</button><button type="button" id="mv" title="Shift the whole sketch to the centre of the current view">Move sketch here</button></form><div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div><svg id="cv" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg><div class="view" role="group" aria-label="Volumes shown on the map"><span>Showing</span><div class="seg3 sm"><button data-p="AM" aria-pressed="true">AM</button><button data-p="PM" aria-pressed="false">PM</button></div><div class="seg3 sm"><button data-d="both" aria-pressed="true">In + out</button><button data-d="in" aria-pressed="false">In</button><button data-d="out" aria-pressed="false">Out</button></div></div><button class="delb" id="delb" title="Delete (Del key)">Delete</button><div class="hint" id="hint"></div><div class="toast" id="toast"></div></div>
+    <div class="cw" id="cw"><div id="map"></div><form class="loc" id="loc"><input id="q" type="text" placeholder="Go to address or intersection" aria-label="Find a location"><button type="submit">Go</button><button type="button" id="mv" title="Shift the whole sketch to the centre of the current view">Move sketch here</button></form><div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div><svg id="cv" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg><div class="view" role="group" aria-label="Volumes shown on the map"><span>Showing</span><div class="seg3 sm"><button data-u="pct">%</button><button data-u="vol">Trips</button></div><div class="seg3 sm"><button data-d="both">In + out</button><button data-d="in">In</button><button data-d="out">Out</button></div><div class="seg3 sm"><button data-p="AM">AM</button><button data-p="PM">PM</button></div></div><button class="delb" id="delb" title="Delete (Del key)">Delete</button><div class="hint" id="hint"></div><div class="toast" id="toast"></div></div>
   </section>
   <aside class="side" id="side">
     <nav class="tabs" role="tablist">
-      <button role="tab" data-t="inputs">Inputs</button>
+      <button role="tab" data-t="trip">Trip Gen</button>
+      <button role="tab" data-t="dist">Distribution</button>
       <button role="tab" data-t="output">Output</button>
     </nav>
     <div class="pane" id="pane"></div>
@@ -206,7 +218,7 @@ route:'Click an OD (inbound) or the site access (outbound), then each intersecti
 const PRE={int:'Int ',od:'OD ',site:'Access '};
 
 const blank=()=>({anchor:{lat:45.4211,lng:-75.6903},map:false,nodes:[],links:[],trips:{AM:{in:0,out:0},PM:{in:0,out:0}},dist:{},sym:true,routes:[],round:true,nid:1});
-let S=blank(),mode='select',sel=null,selL=null,hl=[],focusHl=[],pend=null,draft=null,tab='inputs',outMode='vol',drag=null,pan=null,pre=null,openPair=null,period='AM',fdir='both',showJson=false;
+let S=blank(),mode='select',sel=null,selL=null,hl=[],focusHl=[],pend=null,draft=null,tab='trip',outMode='vol',drag=null,pan=null,pre=null,openPair=null,period='AM',fdir='in',unit='pct',showJson=false;
 let COLS=DEFCOLS;try{COLS=localStorage.getItem('trip-assigner-cols')||DEFCOLS}catch(e){}
 let view={x:0,y:0,w:1000,h:640};
 const undo=[];
@@ -269,6 +281,9 @@ function alternative(site,od,dir){const rs=pairRoutes(site,od,dir),a=dir==='in'?
     if(p&&!taken.includes(p.join())&&(!best||plen(p)<plen(best)))best=p}
   return best}
 const rid=()=>S.nid++;
+// paths are named after their OD: Path 3A, 3B... (separately for inbound and outbound)
+const pname=r=>'Path '+N(r.od).label+String.fromCharCode(65+pairRoutes(r.site,r.od,r.dir).indexOf(r));
+const seq=r=>r.path.map(i=>short(N(i))).join(' › ');
 // keep every Site access <-> OD pair supplied with a legal path; paths you split or drew stay while they're still valid
 function ensurePaths(){for(const s of kinds('site'))for(const o of kinds('od'))for(const d of['in','out']){
   let rs=pairRoutes(s.id,o.id,d);const ok=rs.filter(r=>validPath(r.path));
@@ -284,8 +299,8 @@ function calc(){const pct={in:{},out:{}},vol={AM:{},PM:{}},flow={};
     for(let i=1;i<r.path.length-1;i++){const n=N(r.path[i]),m=mov(n,r.path[i-1],r.path[i+1]);
       const o=(pct[r.dir][n.id]??={});o[m]=(o[m]||0)+f;
       for(const P of['AM','PM']){const v=(vol[P][n.id]??={});v[m]=(v[m]||0)+f*num(S.trips[P][r.dir])}}
-    for(let i=0;i<r.path.length-1;i++){const k=r.path[i]+'>'+r.path[i+1];const fl=(flow[k]??={AM:{in:0,out:0},PM:{in:0,out:0}});
-      for(const P of['AM','PM'])fl[P][r.dir]+=f*num(S.trips[P][r.dir])}}
+    for(let i=0;i<r.path.length-1;i++){const k=r.path[i]+'>'+r.path[i+1];const fl=(flow[k]??={AM:{in:0,out:0},PM:{in:0,out:0},pct:{in:0,out:0}});
+      fl.pct[r.dir]+=f*100;for(const P of['AM','PM'])fl[P][r.dir]+=f*num(S.trips[P][r.dir])}}
   return{pct,vol,flow}}
 const totals=dir=>{let t=0;for(const s of kinds('site'))for(const o of kinds('od'))t+=dget(s.id,o.id,dir);return t};
 // problems only; nothing is shown when everything is fine
@@ -293,7 +308,7 @@ function problems(){const out=[],os=kinds('od'),ss=kinds('site');
   if(!S.nodes.length)return['Draw the study-area roads to get started'];
   if(!ss.length)out.push('Add the site access (Access tool)');
   if(!os.length)out.push('No ODs yet: extend roads to the study-area edge');
-  const tr=num(S.trips.AM.in)+num(S.trips.AM.out)+num(S.trips.PM.in)+num(S.trips.PM.out);if(!(tr>0))out.push('Enter the site trips');
+  const tr=num(S.trips.AM.in)+num(S.trips.AM.out)+num(S.trips.PM.in)+num(S.trips.PM.out);if(!(tr>0))out.push('Enter the site trips on the Trip Gen tab');
   if(os.length&&ss.length){const ti=totals('in'),to=totals('out');
     if(S.sym){if(!near(ti,100))out.push(`Distribution totals ${f1(ti)}%, not 100%`)}
     else{if(!near(ti,100))out.push(`Inbound distribution totals ${f1(ti)}%, not 100%`);if(!near(to,100))out.push(`Outbound distribution totals ${f1(to)}%, not 100%`)}}
@@ -313,7 +328,7 @@ const sn=v=>Math.round(v/G)*G;
 function draw(){
   sv.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);
   sv.classList.toggle('sel',mode==='select');
-  const{flow}=calc(),fv=k=>{const f=flow[k];if(!f)return 0;return fdir==='both'?f[period].in+f[period].out:f[period][fdir]};
+  const{flow}=calc(),src=f=>unit==='pct'?f.pct:f[period],fv=k=>{const f=flow[k];if(!f)return 0;const v=src(f);return fdir==='both'?v.in+v.out:v[fdir]};
   let mx=0;for(const k in flow)mx=Math.max(mx,fv(k));
   let h=`<defs><pattern id="gr" width="${G}" height="${G}" patternUnits="userSpaceOnUse"><path d="M${G} 0H0V${G}" fill="none" class="gl"/></pattern>
   <marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0L10 5L0 10z" class="ahp"/></marker></defs>
@@ -324,7 +339,7 @@ function draw(){
   for(const l of S.links)for(const[u,v]of[[l.a,l.b],[l.b,l.a]]){const val=fv(u+'>'+v);if(!(val>0.001))continue;
     const a=N(u),b=N(v),dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux,w=2+9*val/(mx||1),o=10+w/2,tr=Math.min(24,L/3);
     h+=`<line class="fl" stroke-width="${w}" marker-end="url(#ah)" x1="${a.x+ux*tr+nx*o}" y1="${a.y+uy*tr+ny*o}" x2="${b.x-ux*(tr+6)+nx*o}" y2="${b.y-uy*(tr+6)+ny*o}"/>`;
-    const t=val>=10||Number.isInteger(+f1(val))?Math.round(val):f1(val);
+    const t=unit==='pct'?f1(val)+'%':val>=10||Number.isInteger(+f1(val))?Math.round(val):f1(val);
     labels+=`<text class="fv" x="${(a.x+b.x)/2+nx*(o+w/2+10)}" y="${(a.y+b.y)/2+ny*(o+w/2+10)}">${t}</text>`}
   h+=labels;
   for(const l of S.links){const a=N(l.a),b=N(l.b);h+=`<line class="hit" data-l="${l.a}-${l.b}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`}
@@ -403,13 +418,13 @@ function routeClick(id){const n=N(id);
   const s0=N(draft[0]);if(s0.kind===n.kind){toast('Paths run between an OD and a site access');return}
   draft.push(id);snap();const dir=s0.kind==='od'?'in':'out',od=dir==='in'?draft[0]:id,site=dir==='in'?id:draft[0];
   const rs=pairRoutes(site,od,dir),r={id:rid(),dir,od,site,path:draft,share:rs.length?Math.max(0,100-sum(rs.map(share))):100};
-  if(rs.length===1)rs[0].share=100;S.routes.push(r);hl=focusHl=[r.id];draft=null;mode='select';tab='inputs';openPair=pk(site,od);
+  if(rs.length===1)rs[0].share=100;S.routes.push(r);hl=focusHl=[r.id];draft=null;mode='select';tab='dist';openPair=pk(site,od);
   toast(`Path added for ${dir==='in'?lab(N(od))+' → '+lab(N(site)):lab(N(site))+' → '+lab(N(od))}`);render()}
 
 sv.addEventListener('pointerdown',e=>{if(e.button!==0)return;const p=pt(e),g=e.target.closest('[data-n]'),nid=g?+g.dataset.n:null,lk=e.target.closest('[data-l]');
   if(mode==='select'){selL=null;
     if(nid){sel=nid;drag={id:nid,moved:false};const k=N(nid).kind;
-      if(k==='od'){tab='inputs';const s0=kinds('site')[0];if(s0){openPair=pk(s0.id,nid);focusHl=hl=[...pairRoutes(s0.id,nid,'in'),...pairRoutes(s0.id,nid,'out')].map(r=>r.id)}}}
+      if(k==='od'){tab='dist';const s0=kinds('site')[0];if(s0){openPair=pk(s0.id,nid);focusHl=hl=[...pairRoutes(s0.id,nid,'in'),...pairRoutes(s0.id,nid,'out')].map(r=>r.id)}}}
     else if(lk){sel=null;selL=lk.dataset.l}
     else{pan={sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};sel=null;hl=focusHl=[]}
     sv.setPointerCapture(e.pointerId);render();return}
@@ -440,9 +455,14 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(b.id==='mapb'){S.map=!S.map;draw();save()}
   if(b.id==='fit'){fit();draw()}if(b.id==='und')doUndo()});
 $('#delb').onclick=delSelected;
-document.querySelector('.view').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.p)period=b.dataset.p;if(b.dataset.d)fdir=b.dataset.d;
-  for(const x of document.querySelectorAll('.view button'))x.setAttribute('aria-pressed',x.dataset.p?x.dataset.p===period:x.dataset.d===fdir);draw()});
+// map display: % of site trips (per direction, same for AM and PM) or trips for the chosen peak hour
+function viewSync(){if(unit==='pct'&&fdir==='both')fdir='in';
+  for(const x of document.querySelectorAll('.view button')){const d=x.dataset;
+    x.setAttribute('aria-pressed',d.u?d.u===unit:d.d?d.d===fdir:d.p===period);
+    if(d.p)x.disabled=unit==='pct';if(d.d==='both')x.hidden=unit==='pct'}}
+document.querySelector('.view').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.u)unit=b.dataset.u;if(b.dataset.p)period=b.dataset.p;if(b.dataset.d)fdir=b.dataset.d;viewSync();draw()});
+viewSync();
 function doUndo(){if(!undo.length){toast('Nothing to undo');return}S=JSON.parse(undo.pop());sel=selL=null;hl=focusHl=[];pend=null;draft=null;render()}
 document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();return}
@@ -455,7 +475,7 @@ const opt=(v,t,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t
 function pathLines(s,o){let h='';
   for(const d of['in','out']){const rs=pairRoutes(s.id,o.id,d),alt=`<button tabindex="-1" data-a="alt" data-s="${s.id}" data-o="${o.id}" data-d="${d}" title="Add the next-best path to split this pair">+ alt</button>`;
     if(!rs.length){h+=`<div class="pl"><span class="d">${d==='in'?'In':'Out'}</span><span class="bad">No legal path</span></div>`;continue}
-    rs.forEach((r,i)=>{h+=`<div class="pl" data-hl="${r.id}"><span class="d">${i?'':d==='in'?'In':'Out'}</span><span>${r.path.map(i=>esc(short(N(i)))).join(' › ')}</span>${rs.length>1?`<input type="number" step="any" aria-label="Share of this pair on this path %" data-f="route:${r.id}:share" data-hl="${r.id}" value="${r.share}">%<button tabindex="-1" data-a="rdel" data-r="${r.id}" aria-label="Remove path">✕</button>`:''}${i===rs.length-1?alt:''}</div>`})}
+    rs.forEach((r,i)=>{h+=`<div class="pl" data-hl="${r.id}" title="${esc(seq(r))}"><span class="d">${i?'':d==='in'?'In':'Out'}</span><span>${esc(pname(r))}</span>${rs.length>1?`<input type="number" step="any" aria-label="Share of this pair on this path %" data-f="route:${r.id}:share" data-hl="${r.id}" value="${r.share}">%<button tabindex="-1" data-a="rdel" data-r="${r.id}" aria-label="Remove path">✕</button>`:''}${i===rs.length-1?alt:''}</div>`})}
   return h}
 function distTable(s){const os=kinds('od'),ids=(o,d)=>pairRoutes(s.id,o.id,d).map(r=>r.id).join(',');
   let h=`<table class="dist"><tr><th>OD</th>${S.sym?`<th class="num">Trips %<small>to and from ${esc(lab(s))}</small></th>`:`<th class="num">Inbound %<small>OD → ${esc(lab(s))}</small></th><th class="num">Outbound %<small>${esc(lab(s))} → OD</small></th>`}</tr>`;
@@ -467,7 +487,7 @@ function distTable(s){const os=kinds('od'),ids=(o,d)=>pairRoutes(s.id,o.id,d).ma
   const ti=sum(os.map(o=>dget(s.id,o.id,'in'))),to=sum(os.map(o=>dget(s.id,o.id,'out')));
   return h+`<tr class="tot"><th>${esc(lab(s))} total</th><th class="num" data-tot="${s.id}:in">${f1(ti)}%</th>${S.sym?'':`<th class="num" data-tot="${s.id}:out">${f1(to)}%</th>`}</tr></table>`}
 function intPanel(n){const ns=nb(n.id);
-  let h=`<div class="ihead"><button class="back" data-a="back" aria-label="Back to inputs">←</button><h2>Intersection</h2><input type="text" aria-label="Intersection number" data-f="node:${n.id}:label" value="${esc(n.label)}"></div>
+  let h=`<div class="ihead"><button class="back" data-a="back" aria-label="Back">←</button><h2>Intersection</h2><input type="text" aria-label="Intersection number" data-f="node:${n.id}:label" value="${esc(n.label)}"></div>
   <p class="note">Set the number to match your count ID. Approach directions come from the drawing; change one if it doesn't match how your counts are labelled.</p>`;
   for(const f of ns)h+=`<div class="ar"><span>From ${esc(lab(N(f)))}</span><select class="s" aria-label="Approach direction from ${esc(lab(N(f)))}" data-f="dir:${n.id}:${f}">${opt('',`Auto (${autoDir(n,f)})`,(n.dirOv||{})[f]||'')}${DIRS.map(d=>opt(d,d,(n.dirOv||{})[f]||'')).join('')}</select></div>`;
   const nov=Object.keys(n.turnOv||{}).length;
@@ -477,14 +497,16 @@ function intPanel(n){const ns=nb(n.id);
       h+=`<label><span>to ${esc(lab(N(t)))}</span><select class="s" data-f="turn:${n.id}:${f}:${t}">${opt('',`Auto (${TURNS[autoTurn(n,f,t)]})`,ov)}${Object.entries(TURNS).map(([k,v])=>opt(k,v,ov)).join('')}</select><b>${ct==='X'?'—':dirOf(n,f)+ct}</b></label>`}
     h+=`</div></div>`}
   return h+`</details>`}
-function inputsPane(){const ss=kinds('site'),os=kinds('od');
-  let h=`<div id="warn">${warnHtml()}</div>
+function tripPane(){
+  return`<div id="warn">${warnHtml()}</div>
   <h2>Site-generated vehicle trips</h2><table><tr><th></th><th class="num">Inbound</th><th class="num">Outbound</th></tr>
   ${['AM','PM'].map(P=>`<tr><th>${P} peak</th><td><input type="number" step="any" aria-label="${P} inbound" data-f="trip:${P}:in" value="${S.trips[P].in}"></td><td><input type="number" step="any" aria-label="${P} outbound" data-f="trip:${P}:out" value="${S.trips[P].out}"></td></tr>`).join('')}</table>
-  <h2>Distribution</h2><div class="row"><label><input type="checkbox" data-f="sym"${S.sym?' checked':''}> Same % inbound and outbound</label></div>`;
+  <p class="note">Peak-hour auto driver trips from your trip generation, entering and leaving the site.</p>`}
+function distPane(){const ss=kinds('site'),os=kinds('od');
+  let h=`<div id="warn">${warnHtml()}</div><div class="row"><label><input type="checkbox" data-f="sym"${S.sym?' checked':''}> Same % inbound and outbound</label></div>`;
   if(!ss.length||!os.length)return h+`<p class="empty">Draw roads out to the study-area edge (their ends become ODs) and add the site access.</p>`;
   for(const s of ss){if(ss.length>1)h+=`<h2>${esc(lab(s))}</h2>`;h+=distTable(s)}
-  return h+`<p class="note">Click an OD to see its paths and split them if needed.${ss.length>1?' All accesses together should total 100%.':''}</p><button class="linkbtn" data-a="draw">Draw a path by hand</button>`}
+  return h+`<p class="note">Click an OD to see its paths on the map and split them if needed.${ss.length>1?' All accesses together should total 100%.':''}</p><button class="linkbtn" data-a="draw">Draw a path by hand</button>`}
 // numeric grid for one output view: volumes (rounded per setting) or fractions for % views
 function grid(mode){const c=cols(),{pct,vol}=calc(),ints=kinds('int'),rows=[],id=n=>/^\d+$/.test(n.label)?+n.label:String(n.label);
   if(mode==='vol'){for(const n of ints)for(const P of['AM','PM']){const v=vol[P][n.id]||{};rows.push([id(n),P,...c.map(m=>{const x=v[m]||0;return S.round?Math.round(x):Math.round(x*10)/10})])}
@@ -502,14 +524,14 @@ function xlsx(){if(!window.XLSX){toast('Excel library could not load; check your
   const pc=x=>num(x)/100,pctCells=[],aoa=[['Site-generated vehicle trips'],['Peak hour','Inbound','Outbound'],
     ...['AM','PM'].map(P=>[P,num(S.trips[P].in),num(S.trips[P].out)]),[],['Trip distribution (% of all site trips)'],['Site access','OD','Inbound %','Outbound %']];
   for(const s of kinds('site'))for(const o of kinds('od')){pctCells.push([aoa.length,2],[aoa.length,3]);aoa.push([lab(s),lab(o),pc(dget(s.id,o.id,'in')),pc(dget(s.id,o.id,'out'))])}
-  aoa.push([],['Paths'],['Direction','From','To','Share of pair','Path']);
+  aoa.push([],['Paths'],['Direction','From','To','Share of pair','Path','Route']);
   for(const r of S.routes){pctCells.push([aoa.length,3]);const s=N(r.site),o=N(r.od);
-    aoa.push([r.dir==='in'?'Inbound':'Outbound',lab(r.dir==='in'?o:s),lab(r.dir==='in'?s:o),pc(share(r)),r.path.map(i=>short(N(i))).join(' > ')])}
+    aoa.push([r.dir==='in'?'Inbound':'Outbound',lab(r.dir==='in'?o:s),lab(r.dir==='in'?s:o),pc(share(r)),pname(r),r.path.map(i=>short(N(i))).join(' > ')])}
   aoa.push([],['Manual overrides'],['Intersection','Approach from','Override']);
   for(const n of kinds('int')){for(const f in n.dirOv||{})aoa.push([lab(n),lab(N(+f)),'Approach direction set to '+n.dirOv[f]]);
     for(const k in n.turnOv||{}){const[f,t]=k.split('>');aoa.push([lab(n),lab(N(+f)),'Turn to '+lab(N(+t))+' set to '+TURNS[n.turnOv[k]]])}}
   const ws=X.aoa_to_sheet(aoa);for(const[r,c]of pctCells){const cell=ws[X.encode_cell({r,c})];if(cell)cell.z='0.0%'}
-  ws['!cols']=[{wch:22},{wch:16},{wch:16},{wch:14},{wch:44}];X.book_append_sheet(wb,ws,'Inputs');
+  ws['!cols']=[{wch:22},{wch:16},{wch:16},{wch:14},{wch:10},{wch:40}];X.book_append_sheet(wb,ws,'Inputs');
   XLSX.writeFile(wb,`site-trip-assignment-${today()}.xlsx`)}
 function otabHtml(){const rows=table(),k=outMode==='vol'?2:1;
   return`<div class="scroll"><table class="out"><tr>${rows[0].map((x,i)=>`<th class="${i>=k?'num':''}">${esc(x)}</th>`).join('')}</tr>
@@ -527,7 +549,7 @@ function outputPane(){
   ${showJson?`<textarea id="js"></textarea>`:''}`}
 function renderSide(){const n=N(sel),showInt=n&&n.kind==='int';
   for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',!showInt&&b.dataset.t===tab);
-  $('#pane').innerHTML=showInt?intPanel(n):tab==='inputs'?inputsPane():outputPane();markPanel()}
+  $('#pane').innerHTML=showInt?intPanel(n):tab==='trip'?tripPane():tab==='dist'?distPane():outputPane();markPanel()}
 function render(){reclassify();ensurePaths();draw();renderSide();save()}
 
 function setField(el){const[t,a,b,c]=el.dataset.f.split(':'),v=el.type==='checkbox'?el.checked:el.value;

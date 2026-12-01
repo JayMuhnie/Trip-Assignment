@@ -35,7 +35,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .lg-nd{fill:var(--sheet)}.lg-od{fill:none;stroke:var(--sheet);stroke-width:1.6}
 .top h1{font-size:24px;line-height:1.1;margin:0;font-weight:600;letter-spacing:-.02em}
 .top p{margin:2px 0 0;color:var(--mute);font-size:13.5px}
-.app{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,30vw,420px);gap:12px;padding:0 max(2vw,14px) 14px;height:calc(100vh - 70px);min-height:560px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) clamp(350px,34vw,460px);gap:12px;padding:0 max(2vw,14px) 14px;height:calc(100vh - 70px);min-height:560px}
 .stage{display:flex;flex-direction:column;background:var(--sheet);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .tools{display:flex;flex-wrap:wrap;gap:8px 12px;padding:8px;border-bottom:1px solid var(--line);align-items:center;justify-content:space-between}
 .seg3{display:flex;flex-wrap:wrap}
@@ -60,10 +60,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .cw.onmap #map{display:block}
 .cw.onmap svg .rd{opacity:.55}
 .cw.onmap svg .gl{display:none}
-.loc{position:absolute;left:10px;top:10px;z-index:2;display:none;gap:6px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;max-width:calc(100% - 20px)}
+.loc{position:absolute;left:10px;top:10px;z-index:2;display:none;gap:6px;flex-wrap:nowrap;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;max-width:calc(100% - 20px)}
 .cw.onmap .loc{display:flex}
-.loc input{width:260px;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--sheet);padding:0 8px;font-size:15px}
-.loc button{min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--sheet);cursor:pointer}
+.loc input[type=text]{width:220px;min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--sheet);padding:0 8px;font-size:15px}
+.loc button{min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--sheet);cursor:pointer}
 .attr{position:absolute;right:6px;bottom:4px;z-index:2;font-size:11px;background:var(--panel);padding:1px 5px;border-radius:4px;display:none}
 .cw.onmap .attr{display:block}
 .attr a{color:var(--mute)}
@@ -109,8 +109,11 @@ select.s{min-height:32px;border:1px solid var(--line);border-radius:6px;backgrou
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .row label{display:flex;gap:6px;align-items:center;font-size:14px}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;margin:8px 0}
-table.out{font-size:13px;white-space:nowrap}
-table.out th,table.out td{padding:4px 7px}
+table.out{font-size:12px;white-space:nowrap}
+table.out th,table.out td{padding:4px 2px}
+table.out th{font-size:11px}
+table.out th:first-child,table.out td:first-child{padding-left:8px}
+table.out th:last-child,table.out td:last-child{padding-right:8px}
 table.out td.z{color:var(--line)}
 table.out tr.pm td{border-bottom-color:var(--ink)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
@@ -173,6 +176,15 @@ svg .lsel{stroke:var(--hi);stroke-width:20;opacity:.35;stroke-linecap:round}
 .ar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 details.turns{margin-top:10px}details.turns summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0}
 .linkbtn{border:0;background:none;color:var(--mute);text-decoration:underline;cursor:pointer;padding:6px 0;font-size:13px}
+
+.hint{opacity:0;transition:opacity .4s;pointer-events:none}.hint.on{opacity:1}
+.loc .linkbtn{border:0;background:none;min-height:32px;padding:0 4px}
+.colline{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin:4px 0}
+.colline input{flex:1}
+/* dark theme: dim the street map so it sits with the rest of the page */
+:root[data-theme=dark] .cw.onmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.6)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .cw.onmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.6)}}
+@media (prefers-reduced-motion:reduce){.hint{transition:none}}
 </style>
 </head>
 <body>
@@ -200,7 +212,7 @@ details.turns{margin-top:10px}details.turns summary{cursor:pointer;color:var(--m
         <button id="und" title="Undo (Ctrl+Z)">Undo</button>
       </div>
     </div>
-    <div class="cw" id="cw"><div id="map"></div><form class="loc" id="loc"><input id="q" type="text" placeholder="Go to address or intersection" aria-label="Find a location"><button type="submit">Go</button><button type="button" id="mv" title="Shift the whole sketch to the centre of the current view">Move sketch here</button></form><div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div><svg id="cv" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg><div class="view" role="group" aria-label="Volumes shown on the map"><span>Showing</span><div class="seg3 sm"><button data-u="pct">%</button><button data-u="vol">Trips</button></div><div class="seg3 sm"><button data-d="both">In + out</button><button data-d="in">In</button><button data-d="out">Out</button></div><div class="seg3 sm"><button data-p="AM">AM</button><button data-p="PM">PM</button></div></div><button class="delb" id="delb" title="Delete (Del key)">Delete</button><div class="hint" id="hint"></div><div class="toast" id="toast"></div></div>
+    <div class="cw" id="cw"><div id="map"></div><form class="loc" id="loc"><input id="q" type="text" placeholder="Go to address or intersection" aria-label="Find a location"><button type="submit">Go</button><button type="button" class="linkbtn" id="mv" hidden title="Your sketch is off screen: shift it to the centre of this view">Move sketch here</button></form><div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div><svg id="cv" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg><div class="view" role="group" aria-label="Volumes shown on the map"><span>Showing</span><div class="seg3 sm"><button data-u="pct">%</button><button data-u="vol">Trips</button></div><div class="seg3 sm"><button data-d="both">In + out</button><button data-d="in">In</button><button data-d="out">Out</button></div><div class="seg3 sm"><button data-p="AM">AM</button><button data-p="PM">PM</button></div></div><button class="delb" id="delb" title="Delete (Del key)">Delete</button><div class="hint" id="hint"></div><div class="toast" id="toast"></div></div>
   </section>
   <aside class="side" id="side">
     <nav class="tabs" role="tablist">
@@ -228,7 +240,7 @@ route:'Click an OD (inbound) or the site access (outbound), then each intersecti
 const PRE={int:'Int ',od:'OD ',site:'Access '};
 
 const blank=()=>({anchor:{lat:45.4211,lng:-75.6903},map:false,nodes:[],links:[],trips:{AM:{in:0,out:0},PM:{in:0,out:0}},dist:{},sym:true,byPeak:false,routes:[],round:true,nid:1});
-let S=blank(),mode='select',sel=null,selL=null,hl=[],focusHl=[],pend=null,draft=null,tab='trip',outMode='vol',drag=null,pan=null,pre=null,openPair=null,period='AM',fdir='in',unit='pct',distP='AM',showJson=false;
+let S=blank(),mode='select',sel=null,selL=null,hl=[],focusHl=[],pend=null,draft=null,tab='trip',outMode='vol',drag=null,pan=null,pre=null,openPair=null,period='AM',fdir='in',unit='pct',distP='AM',colsEdit=false,showJson=false;
 let COLS=DEFCOLS;try{COLS=localStorage.getItem('trip-assigner-cols')||DEFCOLS}catch(e){}
 let view={x:0,y:0,w:1000,h:640};
 const undo=[];
@@ -370,7 +382,7 @@ function draw(){
     if(n.kind==='int')h+=t?`<circle class="ni" cx="${n.x}" cy="${n.y}" r="13"/><text class="nt" x="${n.x}" y="${n.y}">${t}</text>`:`<circle class="ni" cx="${n.x}" cy="${n.y}" r="6"/>`;
     else if(n.kind==='od'){const Pk=S.byPeak?period:'AM',pi=sum(ss.map(s=>dget(s.id,n.id,'in',Pk))),po=sum(ss.map(s=>dget(s.id,n.id,'out',Pk)));
       h+=`<rect class="ng" x="${n.x-13}" y="${n.y-13}" width="26" height="26" rx="3"/><text class="nt" style="fill:var(--ink)" x="${n.x}" y="${n.y}">${t}</text>`;
-      if(pi||po)h+=`<text class="odl" x="${n.x}" y="${n.y+30}">${S.sym?f1(pi)+'%':f1(pi)+'% in · '+f1(po)+'% out'}</text>`}
+      if((pi||po)&&unit!=='pct')h+=`<text class="odl" x="${n.x}" y="${n.y+30}">${S.sym?f1(pi)+'%':f1(pi)+'% in · '+f1(po)+'% out'}</text>`}
     else h+=`<path class="ns" d="M${n.x} ${n.y-15}L${n.x+14} ${n.y-3}V${n.y+13}H${n.x-14}V${n.y-3}Z"/><text class="nt" x="${n.x}" y="${n.y+3}">A${t}</text>`;
     if(n.id===sel)h+=`<circle class="ring" cx="${n.x}" cy="${n.y}" r="20"/>`;
     if(n.id===pend)h+=`<circle class="pend" cx="${n.x}" cy="${n.y}" r="23"/>`;
@@ -378,9 +390,11 @@ function draw(){
   if(!S.nodes.length)h+=`<text class="nn" x="${view.x+view.w/2}" y="${view.y+view.h/2}" style="font-size:15px">Pick Draw and click the grid to start sketching roads</text>`;
   sv.innerHTML=h;
   for(const b of document.querySelectorAll('#tools [data-m]'))b.setAttribute('aria-pressed',b.dataset.m===mode);
+  const inView=S.nodes.some(n=>n.x>view.x&&n.x<view.x+view.w&&n.y>view.y&&n.y<view.y+view.h);$('#mv').hidden=!S.nodes.length||inView;
   placeDelete();syncMap();
-  $('#hint').textContent=HINTS[mode]+(mode==='route'&&draft?` (${draft.length} node${draft.length>1?'s':''} so far)`:'');
+  const ht=HINTS[mode]+(mode==='route'&&draft?` (${draft.length} node${draft.length>1?'s':''} so far)`:'');if($('#hint').textContent!==ht){$('#hint').textContent=ht;flashHint()}
 }
+let ht0;function flashHint(){const h=$('#hint');h.classList.add('on');clearTimeout(ht0);if(mode!=='route')ht0=setTimeout(()=>h.classList.remove('on'),5000)}
 function placeDelete(){const b=$('#delb'),r=sv.getBoundingClientRect();let x=null,y=null;
   if(sel&&N(sel)){x=N(sel).x;y=N(sel).y}else if(selL){const[a,c]=selL.split('-').map(Number);if(N(a)&&N(c)){x=(N(a).x+N(c).x)/2;y=(N(a).y+N(c).y)/2}}
   if(x==null||!r.width){b.style.display='none';return}
@@ -467,7 +481,7 @@ function fit(){const r=sv.getBoundingClientRect(),asp=(r.height||1)/(r.width||1)
   const xs=S.nodes.map(n=>n.x),ys=S.nodes.map(n=>n.y),x0=Math.min(...xs)-90,x1=Math.max(...xs)+90,y0=Math.min(...ys)-90,y1=Math.max(...ys)+100;
   let w=x1-x0,h=y1-y0;if(h/w>asp)w=h/asp;else h=w*asp;view={x:(x0+x1-w)/2,y:(y0+y1-h)/2,w,h}}
 new ResizeObserver(()=>{const r=sv.getBoundingClientRect();if(r.width)view.h=view.w*r.height/r.width;draw()}).observe(sv);
-function setMode(m){mode=m;pend=null;if(m!=='route')draft=null;if(m!=='select'){sel=null;selL=null}draw()}
+function setMode(m){mode=m;pend=null;if(m!=='route')draft=null;if(m!=='select'){sel=null;selL=null}draw();flashHint()}
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);
   if(b.id==='mapb'){S.map=!S.map;draw();save()}
   if(b.id==='fit'){fit();draw()}if(b.id==='und')doUndo()});
@@ -476,7 +490,7 @@ $('#delb').onclick=delSelected;
 function viewSync(){if(unit==='pct'&&fdir==='both')fdir='in';
   for(const x of document.querySelectorAll('.view button')){const d=x.dataset;
     x.setAttribute('aria-pressed',d.u?d.u===unit:d.d?d.d===fdir:d.p===period);
-    if(d.p)x.disabled=unit==='pct'&&!S.byPeak;if(d.d==='both')x.hidden=unit==='pct'}}
+    if(d.p)x.hidden=unit==='pct'&&!S.byPeak;if(d.d==='both')x.hidden=unit==='pct'}}
 document.querySelector('.view').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.dataset.u)unit=b.dataset.u;if(b.dataset.p)period=b.dataset.p;if(b.dataset.d)fdir=b.dataset.d;viewSync();draw()});
 viewSync();
@@ -558,16 +572,17 @@ function xlsx(){if(!window.XLSX){toast('Excel library could not load; check your
   ws['!cols']=[{wch:22},{wch:16},{wch:16},{wch:14},{wch:10},{wch:40}];X.book_append_sheet(wb,ws,'Inputs');
   saveFile(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`trip-assignment-${today()}.xlsx`,'Excel workbook','.xlsx')}
 function otabHtml(){const rows=table(),k=outMode==='vol'||S.byPeak?2:1;
-  return`<div class="scroll"><table class="out"><tr>${rows[0].map((x,i)=>`<th class="${i>=k?'num':''}">${esc(x)}</th>`).join('')}</tr>
+  return`<div class="scroll"><table class="out"><tr>${rows[0].map((x,i)=>`<th class="${i>=k?'num':''}">${esc(x==='Peak hour'?'Peak':x)}</th>`).join('')}</tr>
   ${rows.slice(1).map(r=>`<tr class="${r[1]==='PM'?'pm':''}">${r.map((x,i)=>`<td class="${i>=k?'num':''}${i>=k&&parseFloat(x)===0?' z':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>
   ${rows.length<2?'<p class="empty">Draw intersections to see the table.</p>':''}`}
 function outputPane(){
   return`<div id="warn">${warnHtml()}</div><div class="seg">${[['vol','Volumes'],['in','Inbound %'],['out','Outbound %']].map(([m,t])=>`<button data-a="om" data-m="${m}" aria-pressed="${outMode===m}">${t}</button>`).join('')}</div>
-  <label class="note" for="cols">Movement columns, in your sheet's order (remembered for every project)</label><input id="cols" type="text" data-f="cols" value="${esc(COLS)}">
-  ${outMode==='vol'?`<div class="row"><label><input type="checkbox" data-f="round"${S.round?' checked':''}> Round to whole vehicles</label></div>`:''}
+  ${colsEdit?`<div class="colline"><input id="cols" type="text" aria-label="Movement columns in your sheet's order" data-f="cols" value="${esc(COLS)}"><button class="linkbtn" data-a="colsdone">Done</button></div><p class="note">Your sheet's column order, separated by commas. Remembered for every project.</p>`
+    :`<div class="colline"><span>Columns: ${esc(cols()[0]||'')} … ${esc(cols().at(-1)||'')} (${cols().length})</span><button class="linkbtn" data-a="colsedit" title="${esc(cols().join(', '))}">Edit order</button></div>`}
+  ${outMode==='vol'?`<div class="row"><label title="Rounded movements may not add exactly to the site totals"><input type="checkbox" data-f="round"${S.round?' checked':''}> Round to whole vehicles</label></div>`:''}
   <div id="otab">${otabHtml()}</div>
   <div class="btns"><button class="btn pri" data-a="copy">Copy table</button><button class="btn" data-a="xlsx">Download Excel</button></div>
-  <p class="note">Copy table copies the numbers only, ready to paste into your sheet's volume cells. Download Excel saves all three views with headers, plus an Inputs tab for the report appendix.${outMode==='vol'&&S.round?' Rounded movements may not add exactly to the site totals.':''}</p>
+  <p class="note">Copy pastes the numbers only · Excel adds headers and an Inputs tab.</p>
   ${showJson?`<textarea id="js"></textarea>`:''}`}
 function renderSide(){const n=N(sel),showInt=n&&n.kind==='int';
   for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',!showInt&&b.dataset.t===tab);
@@ -613,6 +628,8 @@ side.addEventListener('click',e=>{const tb=e.target.closest('[data-t]');if(tb){t
     snap();const rs=pairRoutes(s,o,d);if(rs.length===1)rs[0].share=100;const nr={id:rid(),dir:d,od:o,site:s,path:p,share:0};S.routes.push(nr);focusHl=hl=[nr.id];render();toast('Alternative added at 0%: split the pair between its paths')}
   else if(a==='rdel'&&r){snap();S.routes=S.routes.filter(x=>x!==r);hl=focusHl=[];render()}
   else if(a==='om'){outMode=b.dataset.m;renderSide()}
+  else if(a==='colsedit'){colsEdit=true;renderSide();const i=$('#cols');if(i)i.focus()}
+  else if(a==='colsdone'){colsEdit=false;renderSide()}
   else if(a==='dp'){distP=b.dataset.p;period=distP;viewSync();draw();renderSide()}
   else if(a==='copy')copy(table().slice(1).map(r=>r.join('\t')).join('\n'),'Table copied: paste into your sheet')
   else if(a==='xlsx')xlsx()
@@ -643,7 +660,7 @@ function example(){const s=blank();s.anchor=S.anchor||s.anchor;S=s;let c={int:0,
 
 let stored=null;try{stored=localStorage.getItem('trip-assigner-v2')}catch(e){}
 if(stored){try{S={...blank(),...JSON.parse(stored)}}catch(e){example()}}else example();
-requestAnimationFrame(()=>{fit();render()});
+requestAnimationFrame(()=>{fit();render();flashHint()});
 }
 </script>
 </body>

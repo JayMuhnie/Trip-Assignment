@@ -35,3 +35,5 @@ Everything runs in the browser. There is no build step and no server code. Proje
 6. **Output tab:** set your movement column order once (it's remembered), then use Copy table (numbers only) or Download Excel.
 
 To delete something, select it and press Delete, or use the red Delete button next to it.
+
+New, Open and Save for project files are at the top right. The current sketch is also kept in the browser between visits.

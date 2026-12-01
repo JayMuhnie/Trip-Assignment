@@ -120,7 +120,11 @@ svg .ap.ov{fill:var(--acc)}
 .dist{margin-bottom:6px}
 .dist th small{display:block;font-size:12px;font-weight:400}
 .dist td input{min-height:36px}
-.dist tr.od td{border-bottom:0;padding-top:8px}
+.dist tr.od td{padding-top:8px;padding-bottom:8px}
+.dist tr.od.open td{border-bottom:0;padding-bottom:2px}
+.chev{display:inline-block;width:16px;color:var(--mute);font-size:12px}
+.st{display:block;font-weight:400;font-size:12px;color:var(--mute);padding-left:16px}
+.st.bad{color:var(--bad)}
 .dist tr.od td:first-child{font-weight:600;white-space:nowrap}
 .dist tr.pp td{padding:0 6px 8px;font-size:13px;color:var(--mute)}
 .dist tr[data-hl],.pl[data-hl]{cursor:pointer}
@@ -187,7 +191,7 @@ route:'Click an O/D (inbound) or site access (outbound), then each intersection 
 const PRE={int:'Int ',od:'O/D ',site:'Access '};
 
 const blank=()=>({anchor:{lat:45.4211,lng:-75.6903},map:false,nodes:[],links:[],trips:{AM:{in:0,out:0},PM:{in:0,out:0}},dist:{},sym:true,routes:[],cols:'NBL,NBT,NBR,SBL,SBT,SBR,EBL,EBT,EBR,WBL,WBT,WBR',round:true,hdr:true,nid:1});
-let S=blank(),mode='select',sel=null,hl=[],focusHl=[],pend=null,draft=null,tab='setup',outMode='vol',drag=null,pan=null,pre=null,showJson=false;
+let openPair=null,S=blank(),mode='select',sel=null,hl=[],focusHl=[],pend=null,draft=null,tab='setup',outMode='vol',drag=null,pan=null,pre=null,showJson=false;
 let view={x:0,y:0,w:1000,h:640};
 const undo=[];
 const snap=()=>{undo.push(JSON.stringify(S));if(undo.length>80)undo.shift()};
@@ -368,7 +372,9 @@ function routeClick(id){const n=N(id);
   toast(`${dir==='in'?'Inbound':'Outbound'} path added for ${dir==='in'?lab(N(od))+' → '+lab(N(site)):lab(N(site))+' → '+lab(N(od))}`);render()}
 
 sv.addEventListener('pointerdown',e=>{if(e.button!==0)return;const p=pt(e),g=e.target.closest('[data-n]'),nid=g?+g.dataset.n:null,lk=e.target.closest('[data-l]');
-  if(mode==='select'){if(nid){sel=nid;drag={id:nid,moved:false};if(N(nid).kind!=='site'&&tab==='output')tab='setup'}else{pan={sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};sel=null;hl=focusHl=[]}
+  if(mode==='select'){if(nid){sel=nid;drag={id:nid,moved:false};const nk=N(nid).kind;
+      if(nk==='od'&&tab==='dist'){const s0=kinds('site')[0];if(s0){openPair=pk(s0.id,nid);focusHl=[...pairRoutes(s0.id,nid,'in'),...pairRoutes(s0.id,nid,'out')].map(r=>r.id);hl=focusHl}}
+      else if(nk!=='site'&&tab==='output')tab='setup'}else{pan={sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};sel=null;hl=focusHl=[]}
     sv.setPointerCapture(e.pointerId);render();return}
   if(mode==='int'||mode==='od'||mode==='site'){sel=nid||addNode(mode,p.x,p.y);tab='setup';render();return}
   if(mode==='link'){if(nid){if(pend==null)pend=nid;else if(nid===pend)pend=null;else{snap();addLink(pend,nid);pend=nid}}
@@ -411,10 +417,11 @@ function pathLines(s,o){let h='';
 function distTable(s,only){const os=only?[only]:kinds('od');
   const ids=(o,d)=>pairRoutes(s.id,o.id,d).map(r=>r.id).join(',');
   let h=`<table class="dist"><tr><th>O/D</th>${S.sym?`<th class="num">Trips %<small>to and from ${esc(lab(s))}</small></th>`:`<th class="num">Inbound %<small>O/D → ${esc(lab(s))}</small></th><th class="num">Outbound %<small>${esc(lab(s))} → O/D</small></th>`}</tr>`;
-  for(const o of os){const d=S.dist[pk(s.id,o.id)]||{in:0,out:0},both=[ids(o,'in'),ids(o,'out')].filter(Boolean).join(',');
-    h+=`<tr class="od" data-hl="${both}"><td>${esc(lab(o))}</td>`+(S.sym?`<td><input type="number" step="any" aria-label="${esc(lab(o))} distribution %" data-f="dist:${s.id}:${o.id}:in" data-hl="${both}" value="${d.in}"></td>`:
-      `<td><input type="number" step="any" aria-label="${esc(pairName(s,o,'in'))} %" data-f="dist:${s.id}:${o.id}:in" data-hl="${ids(o,'in')}" value="${d.in}"></td><td><input type="number" step="any" aria-label="${esc(pairName(s,o,'out'))} %" data-f="dist:${s.id}:${o.id}:out" data-hl="${ids(o,'out')}" value="${d.out}"></td>`)+`</tr>
-      <tr class="pp" data-hl="${both}"><td colspan="${S.sym?2:3}">${pathLines(s,o)}</td></tr>`}
+  for(const o of os){const d=S.dist[pk(s.id,o.id)]||{in:0,out:0},both=[ids(o,'in'),ids(o,'out')].filter(Boolean).join(','),open=!!only||openPair===pk(s.id,o.id);
+    let st='';for(const dr of['in','out']){const rs=pairRoutes(s.id,o.id,dr),ok=rs.filter(r=>validPath(r.path));
+      if(dget(s.id,o.id,dr)>0&&!ok.length)st=`<small class="st bad">no ${dr}bound path</small>`;else if(!st&&rs.length>1)st=`<small class="st">split paths</small>`}
+    h+=`<tr class="od${open?' open':''}" data-hl="${both}" ${only?'':`data-pair="${pk(s.id,o.id)}"`}><td>${only?'':`<span class="chev" aria-hidden="true">${open?'▾':'▸'}</span>`}${esc(lab(o))}${st}</td>`+(S.sym?`<td><input type="number" step="any" aria-label="${esc(lab(o))} distribution %" data-f="dist:${s.id}:${o.id}:in" data-hl="${both}" value="${d.in}"></td>`:
+      `<td><input type="number" step="any" aria-label="${esc(pairName(s,o,'in'))} %" data-f="dist:${s.id}:${o.id}:in" data-hl="${ids(o,'in')}" value="${d.in}"></td><td><input type="number" step="any" aria-label="${esc(pairName(s,o,'out'))} %" data-f="dist:${s.id}:${o.id}:out" data-hl="${ids(o,'out')}" value="${d.out}"></td>`)+`</tr>`+(open?`<tr class="pp" data-hl="${both}"><td colspan="${S.sym?2:3}">${pathLines(s,o)}</td></tr>`:'')}
   if(!only){const ti=sum(os.map(o=>dget(s.id,o.id,'in'))),to=sum(os.map(o=>dget(s.id,o.id,'out')));
     h+=`<tr class="tot"><th>${esc(lab(s))} total</th><th class="num" data-tot="${s.id}:in">${f1(ti)}%</th>${S.sym?'':`<th class="num" data-tot="${s.id}:out">${f1(to)}%</th>`}</tr>`}
   return h+'</table>'}
@@ -441,7 +448,7 @@ function updateLive(){for(const el of document.querySelectorAll('[data-tot]')){c
 function distPane(){const ss=kinds('site'),os=kinds('od');
   let h=`<div class="btns"><button class="btn pri" data-a="gen">Regenerate paths</button><button class="btn" data-a="draw">Draw a path</button></div>
   <div class="row"><label><input type="checkbox" data-f="sym"${S.sym?' checked':''}> Same distribution inbound and outbound</label></div>
-  <p class="note">Each row is a Site access ↔ O/D pair. Enter the % of all site trips travelling between them; hover or type in a row to highlight its path on the map. Paths are the shortest legal route; add an alternative to split a pair across two routes.</p>`;
+  <p class="note">Enter the % of all site trips travelling between the site and each O/D. Click an O/D to see and edit its paths; its route is highlighted on the map.</p>`;
   if(!ss.length||!os.length)return h+`<p class="empty">Place at least one site access and one O/D point on the map.</p>`;
   for(const s of ss){if(ss.length>1)h+=`<h2>${esc(lab(s))}</h2>`;h+=distTable(s)}
   if(ss.length>1)h+=`<p class="note">All accesses together should total 100%${S.sym?'':' in each direction'}.</p>`;
@@ -517,7 +524,9 @@ side.addEventListener('change',e=>{const el=e.target;
   if(pre&&pre!==JSON.stringify(S))undo.push(pre);pre=JSON.stringify(S);save()});
 side.addEventListener('click',e=>{const tb=e.target.closest('[data-t]');if(tb){tab=tb.dataset.t;renderSide();return}
   const b=e.target.closest('button[data-a]');
-  if(!b){if(!e.target.closest('input,select,label')){const ids=hlIds(e.target);if(ids)select(ids)}return}
+  if(!b){if(e.target.closest('input,select,label'))return;const row=e.target.closest('tr[data-pair]');
+    if(row){openPair=openPair===row.dataset.pair?null:row.dataset.pair;select(openPair?hlIds(row):[]);renderSide();return}
+    const ids=hlIds(e.target);if(ids)select(ids);return}
   const a=b.dataset.a,r=S.routes.find(x=>x.id===+b.dataset.r);
   if(a==='gen'){snap();if(generate()){hl=focusHl=[];render();toast('Paths regenerated: shortest legal route for every pair')}else undo.pop()}
   else if(a==='draw'){setMode('route');toast('Click an O/D or site access to start the path')}

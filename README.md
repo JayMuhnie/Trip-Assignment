@@ -31,7 +31,7 @@ Everything runs in the browser. There is no build step and no server code. Proje
 2. **Access:** with the Access tool (A), click the road end that leads into the site, or click empty space and connect it with Draw.
 3. **Intersections:** click one to change its number to match your count ID, or to override an approach direction. Turn overrides are under "Turns".
 4. **Trip Gen tab:** enter the AM/PM inbound and outbound vehicle trips.
-5. **Distribution tab:** enter the % for each OD. Paths are kept up to date automatically and named after their OD (Path 3A, 3B…). Click an OD to see its paths on the map or split it with "+ alt".
+5. **Distribution tab:** enter the % for each OD. Paths are kept up to date automatically and named after their OD (Path 3A, 3B…). Click an OD to see its paths on the map or split it with "+ alt". Tick "Different % for AM and PM" if the peaks need separate distributions.
 6. **Output tab:** set your movement column order once (it's remembered), then use Copy table (numbers only) or Download Excel.
 
 To delete something, select it and press Delete, or use the red Delete button next to it.

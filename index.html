@@ -227,8 +227,8 @@ site:'Click a road end (OD) to make it the site access, or click empty space and
 route:'Click an OD (inbound) or the site access (outbound), then each intersection in order, ending at the other end. Esc cancels.'};
 const PRE={int:'Int ',od:'OD ',site:'Access '};
 
-const blank=()=>({anchor:{lat:45.4211,lng:-75.6903},map:false,nodes:[],links:[],trips:{AM:{in:0,out:0},PM:{in:0,out:0}},dist:{},sym:true,routes:[],round:true,nid:1});
-let S=blank(),mode='select',sel=null,selL=null,hl=[],focusHl=[],pend=null,draft=null,tab='trip',outMode='vol',drag=null,pan=null,pre=null,openPair=null,period='AM',fdir='in',unit='pct',showJson=false;
+const blank=()=>({anchor:{lat:45.4211,lng:-75.6903},map:false,nodes:[],links:[],trips:{AM:{in:0,out:0},PM:{in:0,out:0}},dist:{},sym:true,byPeak:false,routes:[],round:true,nid:1});
+let S=blank(),mode='select',sel=null,selL=null,hl=[],focusHl=[],pend=null,draft=null,tab='trip',outMode='vol',drag=null,pan=null,pre=null,openPair=null,period='AM',fdir='in',unit='pct',distP='AM',showJson=false;
 let COLS=DEFCOLS;try{COLS=localStorage.getItem('trip-assigner-cols')||DEFCOLS}catch(e){}
 let view={x:0,y:0,w:1000,h:640};
 const undo=[];
@@ -253,7 +253,11 @@ const kinds=k=>S.nodes.filter(n=>n.kind===k).sort(byNum);
 
 // ---------- distribution: % of all inbound (or outbound) site trips for each Site access <-> OD pair
 const pk=(site,od)=>site+'-'+od;
-const dget=(site,od,dir)=>{const d=S.dist[pk(site,od)];return d?num(S.sym?d.in:d[dir]):0};
+// distribution %: AM values live in in/out; with "different % for AM and PM" on, PM values live in pin/pout
+const dkey=(dir,P)=>(S.byPeak&&P==='PM'?'p':'')+(S.sym?'in':dir);
+const dget=(site,od,dir,P='AM')=>{const d=S.dist[pk(site,od)];return d?num(d[dkey(dir,P)]):0};
+const dany=(site,od,dir)=>dget(site,od,dir,'AM')>0||dget(site,od,dir,'PM')>0;
+const PEAKS=()=>S.byPeak?['AM','PM']:['AM'];
 const pairRoutes=(site,od,dir)=>S.routes.filter(r=>r.site===site&&r.od===od&&r.dir===dir);
 const share=r=>pairRoutes(r.site,r.od,r.dir).length===1?100:num(r.share);
 
@@ -303,29 +307,29 @@ function ensurePaths(){for(const s of kinds('site'))for(const o of kinds('od'))f
   p=p||shortest(d==='in'?o.id:s.id,d==='in'?s.id:o.id);if(p)S.routes.push({id:rid(),dir:d,od:o.id,site:s.id,path:p,share:100})}}
 
 // ---------- calculation
-function calc(){const pct={in:{},out:{}},vol={AM:{},PM:{}},flow={};
+// pct[P][dir][int][movement] = share of site trips; vol[P][int][movement] = vehicles; flow[link][P|pAM|pPM][dir]
+function calc(){const pct={AM:{in:{},out:{}},PM:{in:{},out:{}}},vol={AM:{},PM:{}},flow={};
   for(const r of S.routes){if(!validPath(r.path))continue;
-    const f=dget(r.site,r.od,r.dir)/100*share(r)/100;if(!f)continue;
-    for(let i=1;i<r.path.length-1;i++){const n=N(r.path[i]),m=mov(n,r.path[i-1],r.path[i+1]);
-      const o=(pct[r.dir][n.id]??={});o[m]=(o[m]||0)+f;
-      for(const P of['AM','PM']){const v=(vol[P][n.id]??={});v[m]=(v[m]||0)+f*num(S.trips[P][r.dir])}}
-    for(let i=0;i<r.path.length-1;i++){const k=r.path[i]+'>'+r.path[i+1];const fl=(flow[k]??={AM:{in:0,out:0},PM:{in:0,out:0},pct:{in:0,out:0}});
-      fl.pct[r.dir]+=f*100;for(const P of['AM','PM'])fl[P][r.dir]+=f*num(S.trips[P][r.dir])}}
+    for(const P of['AM','PM']){const f=dget(r.site,r.od,r.dir,P)/100*share(r)/100;if(!f)continue;const t=num(S.trips[P][r.dir]);
+      for(let i=1;i<r.path.length-1;i++){const n=N(r.path[i]),m=mov(n,r.path[i-1],r.path[i+1]);
+        const o=(pct[P][r.dir][n.id]??={});o[m]=(o[m]||0)+f;const v=(vol[P][n.id]??={});v[m]=(v[m]||0)+f*t}
+      for(let i=0;i<r.path.length-1;i++){const k=r.path[i]+'>'+r.path[i+1];const fl=(flow[k]??={AM:{in:0,out:0},PM:{in:0,out:0},pAM:{in:0,out:0},pPM:{in:0,out:0}});
+        fl['p'+P][r.dir]+=f*100;fl[P][r.dir]+=f*t}}}
   return{pct,vol,flow}}
-const totals=dir=>{let t=0;for(const s of kinds('site'))for(const o of kinds('od'))t+=dget(s.id,o.id,dir);return t};
+const totals=(dir,P='AM')=>{let t=0;for(const s of kinds('site'))for(const o of kinds('od'))t+=dget(s.id,o.id,dir,P);return t};
 // problems only; nothing is shown when everything is fine
 function problems(){const out=[],os=kinds('od'),ss=kinds('site');
   if(!S.nodes.length)return['Draw the study-area roads to get started'];
   if(!ss.length)out.push('Add the site access (Access tool)');
   if(!os.length)out.push('No ODs yet: extend roads to the study-area edge');
   const tr=num(S.trips.AM.in)+num(S.trips.AM.out)+num(S.trips.PM.in)+num(S.trips.PM.out);if(!(tr>0))out.push('Enter the site trips on the Trip Gen tab');
-  if(os.length&&ss.length){const ti=totals('in'),to=totals('out');
-    if(S.sym){if(!near(ti,100))out.push(`Distribution totals ${f1(ti)}%, not 100%`)}
-    else{if(!near(ti,100))out.push(`Inbound distribution totals ${f1(ti)}%, not 100%`);if(!near(to,100))out.push(`Outbound distribution totals ${f1(to)}%, not 100%`)}}
-  for(const s of ss)for(const o of os)for(const d of['in','out']){if(!(dget(s.id,o.id,d)>0))continue;const rs=pairRoutes(s.id,o.id,d);const nm=d==='in'?`${lab(o)} → ${lab(s)}`:`${lab(s)} → ${lab(o)}`;
+  if(os.length&&ss.length)for(const P of PEAKS()){const ti=totals('in',P),to=totals('out',P),pp=S.byPeak?P+' ':'';
+    if(S.sym){if(!near(ti,100))out.push(`${pp}distribution totals ${f1(ti)}%, not 100%`)}
+    else{if(!near(ti,100))out.push(`${pp}inbound distribution totals ${f1(ti)}%, not 100%`);if(!near(to,100))out.push(`${pp}outbound distribution totals ${f1(to)}%, not 100%`)}}
+  for(const s of ss)for(const o of os)for(const d of['in','out']){if(!dany(s.id,o.id,d))continue;const rs=pairRoutes(s.id,o.id,d);const nm=d==='in'?`${lab(o)} → ${lab(s)}`:`${lab(s)} → ${lab(o)}`;
     if(!rs.length)out.push(`${nm} has trips but no legal path`);
     else if(rs.length>1&&!near(sum(rs.map(r=>r.share)),100))out.push(`${nm}: path splits total ${f1(sum(rs.map(r=>r.share)))}%`)}
-  const c=cols(),{pct}=calc(),extra=new Set();for(const d of['in','out'])for(const id in pct[d])for(const m in pct[d][id])if(!c.includes(m))extra.add(m);
+  const c=cols(),{pct}=calc(),extra=new Set();for(const P of['AM','PM'])for(const d of['in','out'])for(const id in pct[P][d])for(const m in pct[P][d][id])if(!c.includes(m))extra.add(m);
   if(extra.size)out.push('Movements not in your output columns: '+[...extra].join(', '));
   return out}
 function warnHtml(){const p=problems();if(!p.length)return'';
@@ -338,7 +342,7 @@ const sn=v=>Math.round(v/G)*G;
 function draw(){
   sv.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);
   sv.classList.toggle('sel',mode==='select');
-  const{flow}=calc(),src=f=>unit==='pct'?f.pct:f[period],fv=k=>{const f=flow[k];if(!f)return 0;const v=src(f);return fdir==='both'?v.in+v.out:v[fdir]};
+  const{flow}=calc(),src=f=>unit==='pct'?f['p'+(S.byPeak?period:'AM')]:f[period],fv=k=>{const f=flow[k];if(!f)return 0;const v=src(f);return fdir==='both'?v.in+v.out:v[fdir]};
   let mx=0;for(const k in flow)mx=Math.max(mx,fv(k));
   const onK=new Set();for(const id of hl){const r=S.routes.find(r=>r.id===id);if(r&&(fdir==='both'||r.dir===fdir))for(let i=0;i<r.path.length-1;i++)onK.add(r.path[i]+'>'+r.path[i+1])}
   sv.classList.toggle('dim',onK.size>0);
@@ -364,7 +368,7 @@ function draw(){
     h+=`<g data-n="${n.id}" style="cursor:${mode==='select'?'move':'pointer'}">`;
     const t=esc(String(n.label).slice(0,4));
     if(n.kind==='int')h+=t?`<circle class="ni" cx="${n.x}" cy="${n.y}" r="13"/><text class="nt" x="${n.x}" y="${n.y}">${t}</text>`:`<circle class="ni" cx="${n.x}" cy="${n.y}" r="6"/>`;
-    else if(n.kind==='od'){const pi=sum(ss.map(s=>dget(s.id,n.id,'in'))),po=sum(ss.map(s=>dget(s.id,n.id,'out')));
+    else if(n.kind==='od'){const Pk=S.byPeak?period:'AM',pi=sum(ss.map(s=>dget(s.id,n.id,'in',Pk))),po=sum(ss.map(s=>dget(s.id,n.id,'out',Pk)));
       h+=`<rect class="ng" x="${n.x-13}" y="${n.y-13}" width="26" height="26" rx="3"/><text class="nt" style="fill:var(--ink)" x="${n.x}" y="${n.y}">${t}</text>`;
       if(pi||po)h+=`<text class="odl" x="${n.x}" y="${n.y+30}">${S.sym?f1(pi)+'%':f1(pi)+'% in · '+f1(po)+'% out'}</text>`}
     else h+=`<path class="ns" d="M${n.x} ${n.y-15}L${n.x+14} ${n.y-3}V${n.y+13}H${n.x-14}V${n.y-3}Z"/><text class="nt" x="${n.x}" y="${n.y+3}">A${t}</text>`;
@@ -472,7 +476,7 @@ $('#delb').onclick=delSelected;
 function viewSync(){if(unit==='pct'&&fdir==='both')fdir='in';
   for(const x of document.querySelectorAll('.view button')){const d=x.dataset;
     x.setAttribute('aria-pressed',d.u?d.u===unit:d.d?d.d===fdir:d.p===period);
-    if(d.p)x.disabled=unit==='pct';if(d.d==='both')x.hidden=unit==='pct'}}
+    if(d.p)x.disabled=unit==='pct'&&!S.byPeak;if(d.d==='both')x.hidden=unit==='pct'}}
 document.querySelector('.view').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.dataset.u)unit=b.dataset.u;if(b.dataset.p)period=b.dataset.p;if(b.dataset.d)fdir=b.dataset.d;viewSync();draw()});
 viewSync();
@@ -492,13 +496,14 @@ function pathLines(s,o){let h='';
   return h}
 function distTable(s){const os=kinds('od'),ids=(o,d)=>pairRoutes(s.id,o.id,d).map(r=>r.id).join(',');
   let h=`<table class="dist"><tr><th>OD</th>${S.sym?`<th class="num">Trips %<small>to and from ${esc(lab(s))}</small></th>`:`<th class="num">Inbound %<small>OD → ${esc(lab(s))}</small></th><th class="num">Outbound %<small>${esc(lab(s))} → OD</small></th>`}</tr>`;
-  for(const o of os){const d=S.dist[pk(s.id,o.id)]||{in:0,out:0},both=[ids(o,'in'),ids(o,'out')].filter(Boolean).join(','),open=openPair===pk(s.id,o.id);
-    let st='';for(const dr of['in','out']){const rs=pairRoutes(s.id,o.id,dr);if(dget(s.id,o.id,dr)>0&&!rs.length)st=`<small class="st bad">no ${dr}bound path</small>`;else if(!st&&rs.length>1)st=`<small class="st">split paths</small>`}
-    h+=`<tr class="od${open?' open':''}" data-hl="${both}" data-pair="${pk(s.id,o.id)}"><td><span class="chev" aria-hidden="true">${open?'▾':'▸'}</span>${esc(lab(o))}${st}</td>`+(S.sym?`<td><input type="number" step="any" aria-label="${esc(lab(o))} distribution %" data-f="dist:${s.id}:${o.id}:in" data-hl="${both}" value="${d.in}"></td>`:
-      `<td><input type="number" step="any" aria-label="${esc(lab(o))} inbound %" data-f="dist:${s.id}:${o.id}:in" data-hl="${ids(o,'in')}" value="${d.in}"></td><td><input type="number" step="any" aria-label="${esc(lab(o))} outbound %" data-f="dist:${s.id}:${o.id}:out" data-hl="${ids(o,'out')}" value="${d.out}"></td>`)+`</tr>`+
+  const P=S.byPeak?distP:'AM';
+  for(const o of os){const dv=dir=>{const d=S.dist[pk(s.id,o.id)];return d?(d[dkey(dir,P)]??0):0},both=[ids(o,'in'),ids(o,'out')].filter(Boolean).join(','),open=openPair===pk(s.id,o.id);
+    let st='';for(const dr of['in','out']){const rs=pairRoutes(s.id,o.id,dr);if(dany(s.id,o.id,dr)&&!rs.length)st=`<small class="st bad">no ${dr}bound path</small>`;else if(!st&&rs.length>1)st=`<small class="st">split paths</small>`}
+    h+=`<tr class="od${open?' open':''}" data-hl="${both}" data-pair="${pk(s.id,o.id)}"><td><span class="chev" aria-hidden="true">${open?'▾':'▸'}</span>${esc(lab(o))}${st}</td>`+(S.sym?`<td><input type="number" step="any" aria-label="${esc(lab(o))} distribution %" data-f="dist:${s.id}:${o.id}:in" data-hl="${both}" value="${dv('in')}"></td>`:
+      `<td><input type="number" step="any" aria-label="${esc(lab(o))} inbound %" data-f="dist:${s.id}:${o.id}:in" data-hl="${ids(o,'in')}" value="${dv('in')}"></td><td><input type="number" step="any" aria-label="${esc(lab(o))} outbound %" data-f="dist:${s.id}:${o.id}:out" data-hl="${ids(o,'out')}" value="${dv('out')}"></td>`)+`</tr>`+
       (open?`<tr class="pp" data-hl="${both}"><td colspan="${S.sym?2:3}">${pathLines(s,o)}</td></tr>`:'')}
-  const ti=sum(os.map(o=>dget(s.id,o.id,'in'))),to=sum(os.map(o=>dget(s.id,o.id,'out')));
-  return h+`<tr class="tot"><th>${esc(lab(s))} total</th><th class="num" data-tot="${s.id}:in">${f1(ti)}%</th>${S.sym?'':`<th class="num" data-tot="${s.id}:out">${f1(to)}%</th>`}</tr></table>`}
+  const ti=sum(os.map(o=>dget(s.id,o.id,'in',P))),to=sum(os.map(o=>dget(s.id,o.id,'out',P)));
+  return h+`<tr class="tot"><th>${esc(lab(s))}${S.byPeak?' '+P:''} total</th><th class="num" data-tot="${s.id}:in">${f1(ti)}%</th>${S.sym?'':`<th class="num" data-tot="${s.id}:out">${f1(to)}%</th>`}</tr></table>`}
 function intPanel(n){const ns=nb(n.id);
   let h=`<div class="ihead"><button class="back" data-a="back" aria-label="Back">←</button><h2>Intersection</h2><input type="text" aria-label="Intersection number" data-f="node:${n.id}:label" value="${esc(n.label)}"></div>
   <p class="note">Set the number to match your count ID. Approach directions come from the drawing; change one if it doesn't match how your counts are labelled.</p>`;
@@ -516,7 +521,8 @@ function tripPane(){
   ${['AM','PM'].map(P=>`<tr><th>${P} peak</th><td><input type="number" step="any" aria-label="${P} inbound" data-f="trip:${P}:in" value="${S.trips[P].in}"></td><td><input type="number" step="any" aria-label="${P} outbound" data-f="trip:${P}:out" value="${S.trips[P].out}"></td></tr>`).join('')}</table>
   <p class="note">Peak-hour auto driver trips from your trip generation, entering and leaving the site.</p>`}
 function distPane(){const ss=kinds('site'),os=kinds('od');
-  let h=`<div id="warn">${warnHtml()}</div><div class="row"><label><input type="checkbox" data-f="sym"${S.sym?' checked':''}> Same % inbound and outbound</label></div>`;
+  let h=`<div id="warn">${warnHtml()}</div><div class="row"><label><input type="checkbox" data-f="sym"${S.sym?' checked':''}> Same % inbound and outbound</label><label><input type="checkbox" data-f="byPeak"${S.byPeak?' checked':''}> Different % for AM and PM</label></div>
+  ${S.byPeak?`<div class="seg" role="group" aria-label="Peak hour being edited">${['AM','PM'].map(P=>`<button data-a="dp" data-p="${P}" aria-pressed="${distP===P}">Editing ${P} peak</button>`).join('')}</div>`:''}`;
   if(!ss.length||!os.length)return h+`<p class="empty">Draw roads out to the study-area edge (their ends become ODs) and add the site access.</p>`;
   for(const s of ss){if(ss.length>1)h+=`<h2>${esc(lab(s))}</h2>`;h+=distTable(s)}
   return h+`<p class="note">Click an OD to see its paths on the map and split them if needed.${ss.length>1?' All accesses together should total 100%.':''}</p><button class="linkbtn" data-a="draw">Draw a path by hand</button>`}
@@ -524,19 +530,24 @@ function distPane(){const ss=kinds('site'),os=kinds('od');
 function grid(mode){const c=cols(),{pct,vol}=calc(),ints=kinds('int'),rows=[],id=n=>/^\d+$/.test(n.label)?+n.label:String(n.label);
   if(mode==='vol'){for(const n of ints)for(const P of['AM','PM']){const v=vol[P][n.id]||{};rows.push([id(n),P,...c.map(m=>{const x=v[m]||0;return S.round?Math.round(x):Math.round(x*10)/10})])}
     return{head:['Int','Peak hour',...c],rows,k:2}}
-  for(const n of ints){const v=pct[mode][n.id]||{};rows.push([id(n),...c.map(m=>Math.round((v[m]||0)*10000)/10000)])}
+  if(S.byPeak){for(const n of ints)for(const P of['AM','PM']){const v=pct[P][mode][n.id]||{};rows.push([id(n),P,...c.map(m=>Math.round((v[m]||0)*10000)/10000)])}
+    return{head:['Int','Peak hour',...c],rows,k:2}}
+  for(const n of ints){const v=pct.AM[mode][n.id]||{};rows.push([id(n),...c.map(m=>Math.round((v[m]||0)*10000)/10000)])}
   return{head:['Int',...c],rows,k:1}}
 function table(){const g=grid(outMode);
+  // k = number of label columns (Int, and Peak hour when present)
   return[g.head,...g.rows.map(r=>r.map((x,i)=>i<g.k?String(x):outMode==='vol'?String(x):f1(x*100)+'%'))]}
 function xlsx(){if(!window.XLSX){toast('Excel library could not load; check your connection');return}
   const X=XLSX.utils,wb=X.book_new();
   const sheet=(mode,name)=>{const g=grid(mode),ws=X.aoa_to_sheet([g.head,...g.rows]);
     if(mode!=='vol')g.rows.forEach((r,ri)=>r.forEach((x,ci)=>{if(ci>=g.k){const cell=ws[X.encode_cell({r:ri+1,c:ci})];if(cell)cell.z='0.0%'}}));
-    ws['!cols']=g.head.map((h,i)=>({wch:i===1&&mode==='vol'?10:7}));X.book_append_sheet(wb,ws,name)};
+    ws['!cols']=g.head.map((h,i)=>({wch:i===1&&g.k===2?10:7}));X.book_append_sheet(wb,ws,name)};
   sheet('vol','Volumes');sheet('in','Inbound %');sheet('out','Outbound %');
   const pc=x=>num(x)/100,pctCells=[],aoa=[['Site-generated vehicle trips'],['Peak hour','Inbound','Outbound'],
-    ...['AM','PM'].map(P=>[P,num(S.trips[P].in),num(S.trips[P].out)]),[],['Trip distribution (% of all site trips)'],['Site access','OD','Inbound %','Outbound %']];
-  for(const s of kinds('site'))for(const o of kinds('od')){pctCells.push([aoa.length,2],[aoa.length,3]);aoa.push([lab(s),lab(o),pc(dget(s.id,o.id,'in')),pc(dget(s.id,o.id,'out'))])}
+    ...['AM','PM'].map(P=>[P,num(S.trips[P].in),num(S.trips[P].out)]),[],['Trip distribution (% of all site trips)'],
+    S.byPeak?['Site access','OD','AM inbound %','AM outbound %','PM inbound %','PM outbound %']:['Site access','OD','Inbound %','Outbound %']];
+  for(const s of kinds('site'))for(const o of kinds('od')){const v=[];for(const P of PEAKS())v.push(pc(dget(s.id,o.id,'in',P)),pc(dget(s.id,o.id,'out',P)));
+    v.forEach((_,i)=>pctCells.push([aoa.length,2+i]));aoa.push([lab(s),lab(o),...v])}
   aoa.push([],['Paths'],['Direction','From','To','Share of pair','Path','Route']);
   for(const r of S.routes){pctCells.push([aoa.length,3]);const s=N(r.site),o=N(r.od);
     aoa.push([r.dir==='in'?'Inbound':'Outbound',lab(r.dir==='in'?o:s),lab(r.dir==='in'?s:o),pc(share(r)),pname(r),r.path.map(i=>short(N(i))).join(' > ')])}
@@ -546,7 +557,7 @@ function xlsx(){if(!window.XLSX){toast('Excel library could not load; check your
   const ws=X.aoa_to_sheet(aoa);for(const[r,c]of pctCells){const cell=ws[X.encode_cell({r,c})];if(cell)cell.z='0.0%'}
   ws['!cols']=[{wch:22},{wch:16},{wch:16},{wch:14},{wch:10},{wch:40}];X.book_append_sheet(wb,ws,'Inputs');
   saveFile(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`trip-assignment-${today()}.xlsx`,'Excel workbook','.xlsx')}
-function otabHtml(){const rows=table(),k=outMode==='vol'?2:1;
+function otabHtml(){const rows=table(),k=outMode==='vol'||S.byPeak?2:1;
   return`<div class="scroll"><table class="out"><tr>${rows[0].map((x,i)=>`<th class="${i>=k?'num':''}">${esc(x)}</th>`).join('')}</tr>
   ${rows.slice(1).map(r=>`<tr class="${r[1]==='PM'?'pm':''}">${r.map((x,i)=>`<td class="${i>=k?'num':''}${i>=k&&parseFloat(x)===0?' z':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>
   ${rows.length<2?'<p class="empty">Draw intersections to see the table.</p>':''}`}
@@ -566,11 +577,12 @@ function render(){reclassify();ensurePaths();draw();renderSide();save()}
 function setField(el){const[t,a,b,c]=el.dataset.f.split(':'),v=el.type==='checkbox'?el.checked:el.value;
   if(t==='trip')S.trips[a][b]=num(v);
   else if(t==='node'){const n=N(+a);if(n)n[b]=v}
-  else if(t==='dist'){const d=(S.dist[pk(+a,+b)]??={in:0,out:0});d[c]=num(v)}
+  else if(t==='dist'){const d=(S.dist[pk(+a,+b)]??={in:0,out:0});d[(S.byPeak&&distP==='PM'?'p':'')+c]=num(v)}
   else if(t==='route'){const r=S.routes.find(r=>r.id===+a);if(r)r.share=num(v)}
   else if(t==='dir'){const n=N(+a);n.dirOv??={};if(v)n.dirOv[b]=v;else delete n.dirOv[b]}
   else if(t==='turn'){const n=N(+a);n.turnOv??={};if(v)n.turnOv[b+'>'+c]=v;else delete n.turnOv[b+'>'+c]}
-  else if(t==='sym'){S.sym=v;if(!v)for(const k in S.dist)S.dist[k].out=S.dist[k].in}
+  else if(t==='sym'){S.sym=v;if(!v)for(const k in S.dist){S.dist[k].out=S.dist[k].in;if('pin'in S.dist[k])S.dist[k].pout=S.dist[k].pin}}
+  else if(t==='byPeak'){S.byPeak=v;distP='AM';if(v)for(const k in S.dist){const d=S.dist[k];if(!('pin'in d))d.pin=d.in;if(!('pout'in d))d.pout=d.out}viewSync()}
   else if(t==='cols'){COLS=v||DEFCOLS;try{localStorage.setItem('trip-assigner-cols',COLS)}catch(e){}}
   else S[t]=v}
 const side=$('#side'),hlIds=el=>{const x=el&&el.closest('[data-hl]');return x&&x.dataset.hl?x.dataset.hl.split(',').map(Number):null};
@@ -579,7 +591,7 @@ function setHl(ids){ids=ids||[];if(ids.join()===hl.join())return;hl=ids;draw();m
 function markPanel(){for(const el of document.querySelectorAll('#pane [data-hl]')){if(el.tagName==='INPUT')continue;const ids=el.dataset.hl?el.dataset.hl.split(',').map(Number):[];
   el.classList.toggle('on',ids.some(i=>focusHl.includes(i)));el.classList.toggle('hov',!focusHl.length||!ids.some(i=>focusHl.includes(i))?ids.some(i=>hl.includes(i)):false)}}
 function select(ids){focusHl=ids||[];hl=[];setHl(focusHl);markPanel()}
-function updateLive(){for(const el of document.querySelectorAll('[data-tot]')){const[s,d]=el.dataset.tot.split(':');el.textContent=f1(sum(kinds('od').map(o=>dget(+s,o.id,d))))+'%'}
+function updateLive(){for(const el of document.querySelectorAll('[data-tot]')){const[s,d]=el.dataset.tot.split(':');el.textContent=f1(sum(kinds('od').map(o=>dget(+s,o.id,d,S.byPeak?distP:'AM'))))+'%'}
   const w=$('#warn');if(w)w.innerHTML=warnHtml();const ot=$('#otab');if(ot)ot.innerHTML=otabHtml()}
 side.addEventListener('mouseover',e=>{const ids=hlIds(e.target);if(ids)setHl(ids)});
 side.addEventListener('mouseleave',()=>setHl(focusHl));
@@ -601,6 +613,7 @@ side.addEventListener('click',e=>{const tb=e.target.closest('[data-t]');if(tb){t
     snap();const rs=pairRoutes(s,o,d);if(rs.length===1)rs[0].share=100;const nr={id:rid(),dir:d,od:o,site:s,path:p,share:0};S.routes.push(nr);focusHl=hl=[nr.id];render();toast('Alternative added at 0%: split the pair between its paths')}
   else if(a==='rdel'&&r){snap();S.routes=S.routes.filter(x=>x!==r);hl=focusHl=[];render()}
   else if(a==='om'){outMode=b.dataset.m;renderSide()}
+  else if(a==='dp'){distP=b.dataset.p;period=distP;viewSync();draw();renderSide()}
   else if(a==='copy')copy(table().slice(1).map(r=>r.join('\t')).join('\n'),'Table copied: paste into your sheet')
   else if(a==='xlsx')xlsx()
 });

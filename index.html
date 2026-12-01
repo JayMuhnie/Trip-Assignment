@@ -27,14 +27,20 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:14px max(2vw,14px) 10px}
 .top h1{font-size:22px;line-height:1.1;margin:0;font-weight:600}
 .top p{margin:0;color:var(--mute);font-size:14px}
-.app{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:12px;padding:0 max(2vw,14px) 14px;height:calc(100vh - 58px);min-height:560px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,30vw,420px);gap:12px;padding:0 max(2vw,14px) 14px;height:calc(100vh - 58px);min-height:560px}
 .stage{display:flex;flex-direction:column;background:var(--sheet);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.tools{display:flex;flex-wrap:wrap;gap:4px;padding:8px;border-bottom:1px solid var(--line);align-items:center}
-.tools button,.btn{min-height:36px;padding:0 12px;border:1px solid var(--line);background:var(--panel);border-radius:7px;cursor:pointer;white-space:nowrap}
-.tools button[aria-pressed=true]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
-.tools kbd{font:inherit;font-size:11px;opacity:.6;margin-left:4px}
-.tools .sp{flex:1}
-.tools select{min-height:36px;border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:0 6px}
+.tools{display:flex;flex-wrap:wrap;gap:8px 12px;padding:8px;border-bottom:1px solid var(--line);align-items:center;justify-content:space-between}
+.seg3{display:flex;flex-wrap:wrap}
+.seg3 button{min-height:36px;padding:0 12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;white-space:nowrap;margin-left:-1px;font-size:14px}
+.seg3 button:first-child{border-radius:7px 0 0 7px;margin-left:0}.seg3 button:last-child{border-radius:0 7px 7px 0}
+.seg3 button[aria-pressed=true]{background:var(--ink);color:var(--sheet);border-color:var(--ink);position:relative;z-index:1}
+.seg3 button[data-m=del][aria-pressed=true]{background:var(--bad);border-color:var(--bad);color:#fff}
+.acts{display:flex;gap:6px}
+.acts button,.btn{min-height:36px;padding:0 12px;border:1px solid var(--line);background:var(--panel);border-radius:7px;cursor:pointer;white-space:nowrap;font-size:14px}
+.acts button[aria-pressed=true]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+.view{position:absolute;z-index:2;right:10px;top:10px;display:flex;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 6px}
+.view span{font-size:13px;color:var(--mute);padding:0 2px}
+.seg3.sm button{min-height:30px;padding:0 9px;font-size:13px}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .cw{position:relative;flex:1;min-height:420px}
@@ -52,7 +58,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .attr a{color:var(--mute)}
 #cv.sel{cursor:default}
 .hint{position:absolute;z-index:2;left:10px;bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px;color:var(--mute);max-width:calc(100% - 20px);pointer-events:none}
-.toast{position:absolute;z-index:3;right:10px;top:10px;background:var(--ink);color:var(--sheet);border-radius:7px;padding:8px 12px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast{position:absolute;z-index:3;left:50%;transform:translateX(-50%);top:56px;background:var(--ink);color:var(--sheet);border-radius:7px;padding:8px 12px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 .side{display:flex;flex-direction:column;background:var(--sheet);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
@@ -150,21 +156,22 @@ svg .rsel.out{stroke-dasharray:16 12;stroke-linecap:butt}
 <main class="app">
   <section class="stage">
     <div class="tools" id="tools">
-      <button data-m="select">Select<kbd>V</kbd></button>
-      <button data-m="int">Intersection<kbd>I</kbd></button>
-      <button data-m="link">Road<kbd>L</kbd></button>
-      <button data-m="od">O/D<kbd>O</kbd></button>
-      <button data-m="site">Site access<kbd>S</kbd></button>
-      <button data-m="route">Path<kbd>P</kbd></button>
-      <button data-m="del">Delete<kbd>D</kbd></button>
-      <span class="sp"></span>
-      <select id="fp" aria-label="Peak hour shown"><option>AM</option><option>PM</option></select>
-      <select id="fd" aria-label="Trips shown"><option value="both">In + out</option><option value="in">Inbound</option><option value="out">Outbound</option></select>
-      <button id="mapb" aria-pressed="false">Map</button>
-      <button id="fit">Fit</button>
-      <button id="und">Undo</button>
+      <div class="seg3" role="group" aria-label="Drawing tools">
+        <button data-m="select" title="Select and move (V)">Select</button>
+        <button data-m="int" title="Add intersection (I)">Intersection</button>
+        <button data-m="link" title="Draw road (L)">Road</button>
+        <button data-m="od" title="Add O/D point (O)">O/D</button>
+        <button data-m="site" title="Add site access (S)">Access</button>
+        <button data-m="route" title="Draw a path by hand (P)">Path</button>
+        <button data-m="del" title="Delete node or road (D)">Delete</button>
+      </div>
+      <div class="acts">
+        <button id="mapb" aria-pressed="false" title="Show or hide the background map">Map</button>
+        <button id="fit" title="Zoom to the whole sketch">Fit</button>
+        <button id="und" title="Undo (Ctrl+Z)">Undo</button>
+      </div>
     </div>
-    <div class="cw" id="cw"><div id="map"></div><form class="loc" id="loc"><input id="q" type="text" placeholder="Go to address or intersection" aria-label="Find a location"><button type="submit">Go</button><button type="button" id="mv" title="Shift the whole sketch to the centre of the current view">Move sketch here</button></form><div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div><svg id="cv" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg><div class="hint" id="hint"></div><div class="toast" id="toast"></div></div>
+    <div class="cw" id="cw"><div id="map"></div><form class="loc" id="loc"><input id="q" type="text" placeholder="Go to address or intersection" aria-label="Find a location"><button type="submit">Go</button><button type="button" id="mv" title="Shift the whole sketch to the centre of the current view">Move sketch here</button></form><div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div><svg id="cv" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg><div class="view" role="group" aria-label="Volumes shown on the map"><span>Showing</span><div class="seg3 sm"><button data-p="AM" aria-pressed="true">AM</button><button data-p="PM" aria-pressed="false">PM</button></div><div class="seg3 sm"><button data-d="both" aria-pressed="true">In + out</button><button data-d="in" aria-pressed="false">In</button><button data-d="out" aria-pressed="false">Out</button></div></div><div class="hint" id="hint"></div><div class="toast" id="toast"></div></div>
   </section>
   <aside class="side" id="side">
     <nav class="tabs" role="tablist">
@@ -191,7 +198,7 @@ route:'Click an O/D (inbound) or site access (outbound), then each intersection 
 const PRE={int:'Int ',od:'O/D ',site:'Access '};
 
 const blank=()=>({anchor:{lat:45.4211,lng:-75.6903},map:false,nodes:[],links:[],trips:{AM:{in:0,out:0},PM:{in:0,out:0}},dist:{},sym:true,routes:[],cols:'NBL,NBT,NBR,SBL,SBT,SBR,EBL,EBT,EBR,WBL,WBT,WBR',round:true,hdr:true,nid:1});
-let openPair=null,S=blank(),mode='select',sel=null,hl=[],focusHl=[],pend=null,draft=null,tab='setup',outMode='vol',drag=null,pan=null,pre=null,showJson=false;
+let period='AM',fdir='both',openPair=null,S=blank(),mode='select',sel=null,hl=[],focusHl=[],pend=null,draft=null,tab='setup',outMode='vol',drag=null,pan=null,pre=null,showJson=false;
 let view={x:0,y:0,w:1000,h:640};
 const undo=[];
 const snap=()=>{undo.push(JSON.stringify(S));if(undo.length>80)undo.shift()};
@@ -287,7 +294,7 @@ const sn=v=>Math.round(v/G)*G;
 function draw(){
   sv.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);
   sv.classList.toggle('sel',mode==='select');
-  const P=$('#fp').value,D=$('#fd').value,{flow}=calc();
+  const P=period,D=fdir,{flow}=calc();
   const fv=k=>{const f=flow[k];if(!f)return 0;return D==='both'?f[P].in+f[P].out:f[P][D]};
   let mx=0;for(const k in flow)mx=Math.max(mx,fv(k));
   let h=`<defs><pattern id="gr" width="${G}" height="${G}" patternUnits="userSpaceOnUse"><path d="M${G} 0H0V${G}" fill="none" class="gl"/></pattern>
@@ -397,7 +404,9 @@ function setMode(m){mode=m;pend=null;if(m!=='route')draft=null;draw()}
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);
   if(b.id==='mapb'){S.map=!S.map;draw();save()}
   if(b.id==='fit'){fit();draw()}if(b.id==='und')doUndo()});
-$('#fp').onchange=$('#fd').onchange=()=>draw();
+document.querySelector('.view').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.p)period=b.dataset.p;if(b.dataset.d)fdir=b.dataset.d;
+  for(const x of document.querySelectorAll('.view button'))x.setAttribute('aria-pressed',x.dataset.p?x.dataset.p===period:x.dataset.d===fdir);draw()});
 function doUndo(){if(!undo.length){toast('Nothing to undo');return}S=JSON.parse(undo.pop());sel=null;hl=focusHl=[];pend=null;draft=null;render()}
 document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();return}

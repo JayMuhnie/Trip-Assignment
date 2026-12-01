@@ -111,25 +111,40 @@ svg .ns{fill:var(--acc)}
 svg .nn{font-size:12px;fill:var(--mute);text-anchor:middle;paint-order:stroke;stroke:var(--sheet);stroke-width:4px}
 svg .ring{fill:none;stroke:var(--acc);stroke-width:2.5}
 svg .pend{fill:none;stroke:var(--acc);stroke-width:2;stroke-dasharray:4 3}
-svg .rsel{fill:none;stroke:var(--acc);stroke-width:22;stroke-linejoin:round;stroke-linecap:round;opacity:.22}
+svg .rsel{fill:none;stroke:var(--acc);stroke-width:24;stroke-linejoin:round;stroke-linecap:round;opacity:.3}
 svg .rdraft{fill:none;stroke:var(--acc);stroke-width:5;stroke-dasharray:8 6;stroke-linejoin:round}
 svg .ap{font-size:11px;font-weight:600;fill:var(--mute);text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:var(--sheet);stroke-width:3px}
 svg .ap.ov{fill:var(--acc)}
 @media(max-width:900px){.app{grid-template-columns:1fr;height:auto}.cw{height:62vh}.side{min-height:520px}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
+.dist{margin-bottom:6px}
+.dist th small{display:block;font-size:12px;font-weight:400}
+.dist td input{min-height:36px}
+.dist tr.od td{border-bottom:0;padding-top:8px}
+.dist tr.od td:first-child{font-weight:600;white-space:nowrap}
+.dist tr.pp td{padding:0 6px 8px;font-size:13px;color:var(--mute)}
+.dist tr.hl td{background:var(--accs)}
+.dist tr.tot th{border-bottom:0}
+.pl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:2px 0;cursor:pointer}
+.pl .d{font-weight:600;color:var(--ink);min-width:28px}
+.pl .bad{color:var(--bad)}
+.pl input{width:70px;min-height:30px}
+.pl button{min-height:28px;padding:0 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer;font-size:12px}
+svg .odl{font-size:12px;font-weight:600;fill:var(--acc);text-anchor:middle;paint-order:stroke;stroke:var(--sheet);stroke-width:4px}
+svg .rsel.out{stroke-dasharray:16 12;stroke-linecap:butt}
 </style>
 </head>
 <body>
-<header class="top"><h1>Site trip assigner</h1><p>Draw the network, mark gateways and site accesses, split trips across routes, then paste movement volumes into your analysis sheet.</p></header>
+<header class="top"><h1>Site trip assigner</h1><p>Draw the network, mark the site accesses and O/D points, set the trip distribution, then paste movement volumes into your analysis sheet.</p></header>
 <main class="app">
   <section class="stage">
     <div class="tools" id="tools">
       <button data-m="select">Select<kbd>V</kbd></button>
       <button data-m="int">Intersection<kbd>I</kbd></button>
       <button data-m="link">Road<kbd>L</kbd></button>
-      <button data-m="gate">Gateway<kbd>G</kbd></button>
+      <button data-m="od">O/D<kbd>O</kbd></button>
       <button data-m="site">Site access<kbd>S</kbd></button>
-      <button data-m="route">Route<kbd>R</kbd></button>
+      <button data-m="route">Path<kbd>P</kbd></button>
       <button data-m="del">Delete<kbd>D</kbd></button>
       <span class="sp"></span>
       <select id="fp" aria-label="Peak hour shown"><option>AM</option><option>PM</option></select>
@@ -143,7 +158,7 @@ svg .ap.ov{fill:var(--acc)}
   <aside class="side" id="side">
     <nav class="tabs" role="tablist">
       <button role="tab" data-t="setup">Setup</button>
-      <button role="tab" data-t="routes">Routes</button>
+      <button role="tab" data-t="dist">Distribution</button>
       <button role="tab" data-t="output">Output</button>
     </nav>
     <div class="pane" id="pane"></div>
@@ -157,24 +172,25 @@ const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
 const near=(a,b)=>Math.abs(a-b)<0.01;
 const sum=a=>a.reduce((s,x)=>s+(+x||0),0);
 const f1=x=>(Math.round(x*10)/10).toString();
-const G=20, DIRS=['NB','SB','EB','WB'], TURNS={L:'Left',T:'Through',R:'Right',U:'U-turn',X:'Prohibited'};
+const G=20,DIRS=['NB','SB','EB','WB'],TURNS={L:'Left',T:'Through',R:'Right',U:'U-turn',X:'Prohibited'};
 const HINTS={select:'Drag nodes to move them, drag empty space to pan, scroll to zoom. Click an intersection to edit its approaches.',
 int:'Click the grid to place an intersection.',link:'Click a node, then another to draw a road. Click empty grid to extend the road with a new intersection. Esc ends the chain.',
-gate:'Click the grid at the edge of the study area to place a gateway, then connect it with a road.',site:'Click to place a site access point, then connect it to its access intersection with a road.',
-route:'Click a gateway (inbound) or site access (outbound), then each intersection in order, ending at the other end. Esc cancels.',del:'Click a node or road to delete it.'};
+od:'Click where trips enter or leave the study area to place an O/D point, then connect it with a road.',site:'Click to place a site access, then connect it to its access intersection with a road.',
+route:'Click an O/D (inbound) or site access (outbound), then each intersection in order, ending at the other end. Esc cancels.',del:'Click a node or road to delete it.'};
+const PRE={int:'Int ',od:'O/D ',site:'Access '};
 
-const blank=()=>({anchor:{lat:45.4211,lng:-75.6903},map:false,nodes:[],links:[],trips:{AM:{in:0,out:0},PM:{in:0,out:0}},routes:[],cols:'NBL,NBT,NBR,SBL,SBT,SBR,EBL,EBT,EBR,WBL,WBT,WBR',round:true,hdr:true,nid:1});
-let S=blank(), mode='select', sel=null, selR=null, pend=null, draft=null, tab='setup', outMode='vol', drag=null, pan=null, pre=null, showJson=false;
+const blank=()=>({anchor:{lat:45.4211,lng:-75.6903},map:false,nodes:[],links:[],trips:{AM:{in:0,out:0},PM:{in:0,out:0}},dist:{},sym:true,routes:[],cols:'NBL,NBT,NBR,SBL,SBT,SBR,EBL,EBT,EBR,WBL,WBT,WBR',round:true,hdr:true,nid:1});
+let S=blank(),mode='select',sel=null,hl=[],focusHl=[],pend=null,draft=null,tab='setup',outMode='vol',drag=null,pan=null,pre=null,showJson=false;
 let view={x:0,y:0,w:1000,h:640};
 const undo=[];
 const snap=()=>{undo.push(JSON.stringify(S));if(undo.length>80)undo.shift()};
-const save=()=>{try{localStorage.setItem('trip-assigner-v1',JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem('trip-assigner-v2',JSON.stringify(S))}catch(e){}};
 
 const N=id=>S.nodes.find(n=>n.id===id);
 const nb=id=>S.links.flatMap(l=>l.a===id?[l.b]:l.b===id?[l.a]:[]);
 const linked=(a,b)=>S.links.some(l=>(l.a===a&&l.b===b)||(l.a===b&&l.b===a));
-const lab=n=>!n?'?':n.kind==='int'?'Int '+n.label:n.name;
-const short=n=>!n?'?':n.kind==='int'?n.label:n.name;
+const lab=n=>!n?'?':PRE[n.kind]+n.label;
+const short=n=>!n?'?':n.kind==='int'?n.label:n.kind==='od'?'O/D '+n.label:'A'+n.label;
 const ek=(a,b)=>a<b?a+'-'+b:b+'-'+a;
 const brg=(a,b)=>(Math.atan2(b.x-a.x,-(b.y-a.y))*180/Math.PI+360)%360;
 const autoDir=(n,f)=>{const t=brg(N(f),n);return t>=315||t<45?'NB':t<135?'EB':t<225?'SB':'WB'};
@@ -183,8 +199,14 @@ const autoTurn=(n,f,t)=>{const d=(brg(n,N(t))-brg(N(f),n)+540)%360-180;return Ma
 const turnOf=(n,f,t)=>(n.turnOv&&n.turnOv[f+'>'+t])||autoTurn(n,f,t);
 const mov=(n,f,t)=>dirOf(n,f)+turnOf(n,f,t);
 const cols=()=>S.cols.split(/[\s,;]+/).map(s=>s.trim().toUpperCase()).filter(Boolean);
-const kinds=k=>S.nodes.filter(n=>n.kind===k);
-const intsSorted=()=>kinds('int').sort((a,b)=>String(a.label).localeCompare(String(b.label),undefined,{numeric:true}));
+const byNum=(a,b)=>String(a.label).localeCompare(String(b.label),undefined,{numeric:true});
+const kinds=k=>S.nodes.filter(n=>n.kind===k).sort(byNum);
+
+// ---------- distribution: % of all inbound (or outbound) site trips for each Site access <-> O/D pair
+const pk=(site,od)=>site+'-'+od;
+const dget=(site,od,dir)=>{const d=S.dist[pk(site,od)];return d?num(S.sym?d.in:d[dir]):0};
+const pairRoutes=(site,od,dir)=>S.routes.filter(r=>r.site===site&&r.od===od&&r.dir===dir);
+const share=r=>pairRoutes(r.site,r.od,r.dir).length===1?100:num(r.share);
 
 // ---------- routing
 function okStep(u,p,v){const n=N(u);if(!n||!N(v))return false;
@@ -205,44 +227,44 @@ function shortest(src,dst,ban=new Set()){
       const nk=key(v,u),nc=c+Math.hypot(vn.x-un.x,vn.y-un.y);if(nc<(d.get(nk)??Infinity)){d.set(nk,nc);prev.set(nk,k);q.push([nc,v,u])}}}
   return null}
 const plen=P=>{let s=0;for(let i=1;i<P.length;i++)s+=Math.hypot(N(P[i]).x-N(P[i-1]).x,N(P[i]).y-N(P[i-1]).y);return s};
-function alternative(r){const [a,b]=[r.path[0],r.path.at(-1)];
-  const taken=S.routes.filter(x=>x.dir===r.dir&&x.path[0]===a&&x.path.at(-1)===b).map(x=>x.path.join());
-  let best=null;for(let i=0;i<r.path.length-1;i++){const p=shortest(a,b,new Set([ek(r.path[i],r.path[i+1])]));
+function alternative(site,od,dir){const rs=pairRoutes(site,od,dir),a=dir==='in'?od:site,b=dir==='in'?site:od,taken=rs.map(x=>x.path.join());
+  let best=null;for(const r of rs)for(let i=0;i<r.path.length-1;i++){const p=shortest(a,b,new Set([ek(r.path[i],r.path[i+1])]));
     if(p&&!taken.includes(p.join())&&(!best||plen(p)<plen(best)))best=p}
-  return best}
+  if(!rs.length)best=shortest(a,b);return best}
 const rid=()=>S.nid++;
-function siteShare(s,d,sites){return sites.length===1?100:num(d==='in'?s.inShare:s.outShare)}
-function generate(){const gs=kinds('gate'),ss=kinds('site');
-  if(!gs.length||!ss.length){toast('Add at least one gateway and one site access first');return false}
-  S.routes=[];let miss=[];
-  for(const g of gs)for(const s of ss){
-    const pin=shortest(g.id,s.id);
-    if(pin)S.routes.push({id:rid(),dir:'in',gate:g.id,site:s.id,path:pin,share:siteShare(s,'in',ss)});else miss.push(g.name+' → '+s.name);
-    let po=pin?[...pin].reverse():null;if(!po||!validPath(po))po=shortest(s.id,g.id);
-    if(po)S.routes.push({id:rid(),dir:'out',gate:g.id,site:s.id,path:po,share:siteShare(s,'out',ss)});else miss.push(s.name+' → '+g.name)}
-  if(miss.length)toast('No path found: '+miss.join('; '));return true}
+function generate(quiet){const os=kinds('od'),ss=kinds('site');
+  if(!os.length||!ss.length){if(!quiet)toast('Add at least one O/D and one site access first');return false}
+  S.routes=[];const miss=[];
+  for(const s of ss)for(const o of os){
+    const pin=shortest(o.id,s.id);if(pin)S.routes.push({id:rid(),dir:'in',od:o.id,site:s.id,path:pin,share:100});else miss.push(lab(o)+' → '+lab(s));
+    let po=pin?[...pin].reverse():null;if(!po||!validPath(po))po=shortest(s.id,o.id);
+    if(po)S.routes.push({id:rid(),dir:'out',od:o.id,site:s.id,path:po,share:100});else miss.push(lab(s)+' → '+lab(o))}
+  if(miss.length&&!quiet)toast('No legal path for: '+miss.join('; '));return true}
 
 // ---------- calculation
 function calc(){const pct={in:{},out:{}},vol={AM:{},PM:{}},flow={};
-  for(const r of S.routes){if(!validPath(r.path))continue;const g=N(r.gate);if(!g)continue;
-    const f=num(r.dir==='in'?g.inPct:g.outPct)/100*num(r.share)/100;if(!f)continue;
+  for(const r of S.routes){if(!validPath(r.path))continue;
+    const f=dget(r.site,r.od,r.dir)/100*share(r)/100;if(!f)continue;
     for(let i=1;i<r.path.length-1;i++){const n=N(r.path[i]),m=mov(n,r.path[i-1],r.path[i+1]);
       const o=(pct[r.dir][n.id]??={});o[m]=(o[m]||0)+f;
       for(const P of['AM','PM']){const v=(vol[P][n.id]??={});v[m]=(v[m]||0)+f*num(S.trips[P][r.dir])}}
     for(let i=0;i<r.path.length-1;i++){const k=r.path[i]+'>'+r.path[i+1];const fl=(flow[k]??={AM:{in:0,out:0},PM:{in:0,out:0}});
       for(const P of['AM','PM'])fl[P][r.dir]+=f*num(S.trips[P][r.dir])}}
   return{pct,vol,flow}}
-function checks(){const out=[],ok=(c,t)=>out.push([!!c,t]),gs=kinds('gate'),ss=kinds('site');
+const totals=dir=>{let t=0;for(const s of kinds('site'))for(const o of kinds('od'))t+=dget(s.id,o.id,dir);return t};
+function checks(){const out=[],ok=(c,t)=>out.push([!!c,t]),os=kinds('od'),ss=kinds('site');
   if(!kinds('int').length)ok(0,'No intersections drawn yet');
-  if(!gs.length||!ss.length)ok(0,'Need at least one gateway and one site access');
-  const tr=num(S.trips.AM.in)+num(S.trips.AM.out)+num(S.trips.PM.in)+num(S.trips.PM.out);ok(tr>0,tr>0?'Site trips entered':'Enter the site trips on this tab');
-  if(gs.length){const ti=sum(gs.map(g=>g.inPct)),to=sum(gs.map(g=>g.outPct));
-    ok(near(ti,100),`Gateway inbound distribution totals ${f1(ti)}%`);ok(near(to,100),`Gateway outbound distribution totals ${f1(to)}%`)}
-  if(ss.length>1){const a=sum(ss.map(s=>s.inShare)),b=sum(ss.map(s=>s.outShare));ok(near(a,100)&&near(b,100),`Site access shares total ${f1(a)}% in / ${f1(b)}% out`)}
-  const bad=S.routes.filter(r=>!validPath(r.path));ok(!bad.length,bad.length?`${bad.length} route(s) broken by network edits; regenerate or redraw them`:'All routes follow drawn roads and permitted turns');
-  let gbad=0;for(const g of gs)for(const d of['in','out']){if(!(num(d==='in'?g.inPct:g.outPct)>0))continue;
-    const s=sum(S.routes.filter(r=>r.gate===g.id&&r.dir===d).map(r=>r.share));if(!near(s,100)){gbad++;ok(0,`${g.name}: ${d}bound route shares total ${f1(s)}%`)}}
-  if(!gbad&&gs.length&&S.routes.length)ok(1,'Route shares total 100% for every gateway');
+  if(!os.length||!ss.length)ok(0,'Need at least one O/D point and one site access');
+  const tr=num(S.trips.AM.in)+num(S.trips.AM.out)+num(S.trips.PM.in)+num(S.trips.PM.out);ok(tr>0,tr>0?'Site trips entered':'Enter the site trips above');
+  if(os.length&&ss.length){const ti=totals('in'),to=totals('out');
+    if(S.sym)ok(near(ti,100),`Distribution totals ${f1(ti)}%`);
+    else{ok(near(ti,100),`Inbound distribution totals ${f1(ti)}%`);ok(near(to,100),`Outbound distribution totals ${f1(to)}%`)}}
+  const bad=S.routes.filter(r=>!validPath(r.path));if(bad.length)ok(0,`${bad.length} path(s) broken by network edits: click Regenerate paths on the Distribution tab`);
+  let miss=0,split=0;
+  for(const s of ss)for(const o of os)for(const d of['in','out']){if(!(dget(s.id,o.id,d)>0))continue;const rs=pairRoutes(s.id,o.id,d).filter(r=>validPath(r.path));
+    if(!rs.length){miss++;ok(0,`${d==='in'?lab(o)+' → '+lab(s):lab(s)+' → '+lab(o)} has trips but no path`)}
+    else if(rs.length>1&&!near(sum(rs.map(r=>r.share)),100)){split++;ok(0,`${d==='in'?lab(o)+' → '+lab(s):lab(s)+' → '+lab(o)}: path splits total ${f1(sum(rs.map(r=>r.share)))}%`)}}
+  if(!bad.length&&!miss&&!split&&S.routes.length)ok(1,'Every pair with trips has a valid path');
   const c=cols(),{pct}=calc(),extra=new Set();for(const d of['in','out'])for(const id in pct[d])for(const m in pct[d][id])if(!c.includes(m))extra.add(m);
   if(extra.size)ok(0,'Movements not in your output columns: '+[...extra].join(', '));
   return out}
@@ -259,11 +281,11 @@ function draw(){
   let mx=0;for(const k in flow)mx=Math.max(mx,fv(k));
   let h=`<defs><pattern id="gr" width="${G}" height="${G}" patternUnits="userSpaceOnUse"><path d="M${G} 0H0V${G}" fill="none" class="gl"/></pattern>
   <marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0L10 5L0 10z" class="ahp"/></marker></defs>
-  <rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.h}" fill="url(#gr)"/>`;
+  <rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.h}" fill="${S.map?'transparent':'url(#gr)'}"/>`;
   for(const l of S.links){const a=N(l.a),b=N(l.b);h+=`<line class="rd" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`}
-  if(selR){const r=S.routes.find(r=>r.id===selR);if(r&&r.path.every(N))h+=`<polyline class="rsel" points="${r.path.map(i=>N(i).x+','+N(i).y).join(' ')}"/>`}
+  for(const id of hl){const r=S.routes.find(r=>r.id===id);if(r&&r.path.every(N))h+=`<polyline class="rsel ${r.dir}" points="${r.path.map(i=>N(i).x+','+N(i).y).join(' ')}"/>`}
   let labels='';
-  for(const l of S.links)for(const [u,v] of[[l.a,l.b],[l.b,l.a]]){const val=fv(u+'>'+v);if(!(val>0.001))continue;
+  for(const l of S.links)for(const[u,v]of[[l.a,l.b],[l.b,l.a]]){const val=fv(u+'>'+v);if(!(val>0.001))continue;
     const a=N(u),b=N(v),dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux,w=2+9*val/(mx||1),o=10+w/2,tr=Math.min(24,L/3);
     h+=`<line class="fl" stroke-width="${w}" marker-end="url(#ah)" x1="${a.x+ux*tr+nx*o}" y1="${a.y+uy*tr+ny*o}" x2="${b.x-ux*(tr+6)+nx*o}" y2="${b.y-uy*(tr+6)+ny*o}"/>`;
     const t=val>=10||Number.isInteger(+f1(val))?Math.round(val):f1(val);
@@ -271,15 +293,19 @@ function draw(){
   h+=labels;
   for(const l of S.links){const a=N(l.a),b=N(l.b);h+=`<line class="hit" data-l="${l.a}-${l.b}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`}
   if(draft&&draft.length)h+=`<polyline class="rdraft" points="${draft.map(i=>N(i).x+','+N(i).y).join(' ')}"/>`;
+  const ss=kinds('site');
   for(const n of S.nodes){
-    if(n.kind==='int'&&(n.id===sel)){for(const f of nb(n.id)){const fn=N(f),dx=fn.x-n.x,dy=fn.y-n.y,L=Math.hypot(dx,dy)||1;
+    if(n.kind==='int'&&n.id===sel){for(const f of nb(n.id)){const fn=N(f),dx=fn.x-n.x,dy=fn.y-n.y,L=Math.hypot(dx,dy)||1;
       h+=`<text class="ap${n.dirOv&&n.dirOv[f]?' ov':''}" x="${n.x+dx/L*46-dy/L*24}" y="${n.y+dy/L*46+dx/L*24}">${dirOf(n,f)}</text>`}}
     h+=`<g data-n="${n.id}" style="cursor:${mode==='select'?'move':'pointer'}">`;
-    if(n.kind==='int')h+=`<circle class="ni" cx="${n.x}" cy="${n.y}" r="13"/><text class="nt" x="${n.x}" y="${n.y}">${esc(String(n.label).slice(0,4))}</text>`;
-    else if(n.kind==='gate')h+=`<rect class="ng" x="${n.x-10}" y="${n.y-10}" width="20" height="20" rx="3"/><text class="nn" x="${n.x}" y="${n.y+26}">${esc(n.name)}</text>`;
-    else h+=`<path class="ns" d="M${n.x} ${n.y-14}L${n.x+13} ${n.y-3}V${n.y+12}H${n.x-13}V${n.y-3}Z"/><text class="nn" x="${n.x}" y="${n.y+30}">${esc(n.name)}</text>`;
-    if(n.id===sel)h+=`<circle class="ring" cx="${n.x}" cy="${n.y}" r="19"/>`;
-    if(n.id===pend)h+=`<circle class="pend" cx="${n.x}" cy="${n.y}" r="22"/>`;
+    const t=esc(String(n.label).slice(0,4));
+    if(n.kind==='int')h+=`<circle class="ni" cx="${n.x}" cy="${n.y}" r="13"/><text class="nt" x="${n.x}" y="${n.y}">${t}</text>`;
+    else if(n.kind==='od'){const pi=sum(ss.map(s=>dget(s.id,n.id,'in'))),po=sum(ss.map(s=>dget(s.id,n.id,'out')));
+      h+=`<rect class="ng" x="${n.x-13}" y="${n.y-13}" width="26" height="26" rx="3"/><text class="nt" style="fill:var(--ink)" x="${n.x}" y="${n.y}">${t}</text>`;
+      if(pi||po)h+=`<text class="odl" x="${n.x}" y="${n.y+30}">${S.sym?f1(pi)+'%':f1(pi)+'% in · '+f1(po)+'% out'}</text>`}
+    else h+=`<path class="ns" d="M${n.x} ${n.y-15}L${n.x+14} ${n.y-3}V${n.y+13}H${n.x-14}V${n.y-3}Z"/><text class="nt" x="${n.x}" y="${n.y+3}">A${t}</text>`;
+    if(n.id===sel)h+=`<circle class="ring" cx="${n.x}" cy="${n.y}" r="20"/>`;
+    if(n.id===pend)h+=`<circle class="pend" cx="${n.x}" cy="${n.y}" r="23"/>`;
     h+='</g>'}
   if(!S.nodes.length)h+=`<text class="nn" x="${view.x+view.w/2}" y="${view.y+view.h/2}" style="font-size:15px">Pick Intersection or Road above and click the grid to start sketching</text>`;
   sv.innerHTML=h;
@@ -287,10 +313,11 @@ function draw(){
   syncMap();
   $('#hint').textContent=HINTS[mode]+(mode==='route'&&draft?` (${draft.length} node${draft.length>1?'s':''} so far)`:'');
 }
+
 // ---------- background map (OpenStreetMap via Leaflet). Sketch units = Web Mercator pixels at zoom 19, offset from S.anchor
 const Z=19;let lmap=null;
 const anchorPx=()=>L.CRS.EPSG3857.latLngToPoint(L.latLng(S.anchor.lat,S.anchor.lng),Z);
-function syncMap(){const cw=$('#cw');cw.classList.toggle('onmap',!!S.map);$('#mapb').setAttribute('aria-pressed',!!S.map);
+function syncMap(){$('#cw').classList.toggle('onmap',!!S.map);$('#mapb').setAttribute('aria-pressed',!!S.map);
   if(!S.map)return;if(!window.L){toast('Map library could not load; check your connection');return}
   if(!lmap){lmap=L.map('map',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,zoomSnap:0,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false,inertia:false,maxZoom:23});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:23,maxNativeZoom:19}).addTo(lmap)}
@@ -312,33 +339,31 @@ $('#mv').onclick=moveSketch;
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
 
 // ---------- editing
-function addNode(kind,x,y){snap();const id=S.nid++;const n={id,kind,x:sn(x),y:sn(y)};
-  if(kind==='int'){const used=kinds('int').map(i=>parseInt(i.label)).filter(isFinite);n.label=String((used.length?Math.max(...used):0)+1);n.dirOv={};n.turnOv={}}
-  else if(kind==='gate'){n.name='Gateway '+(kinds('gate').length+1);n.inPct=0;n.outPct=0}
-  else{n.name='Site access '+(kinds('site').length+1);n.inShare=kinds('site').length?0:100;n.outShare=kinds('site').length?0:100}
-  S.nodes.push(n);return id}
+function nextNum(kind){const used=S.nodes.filter(n=>n.kind===kind).map(n=>parseInt(n.label)).filter(isFinite);return String((used.length?Math.max(...used):0)+1)}
+function addNode(kind,x,y){snap();const id=S.nid++;S.nodes.push({id,kind,x:sn(x),y:sn(y),label:nextNum(kind),dirOv:{},turnOv:{}});return id}
 function addLink(a,b){if(a===b||linked(a,b))return;S.links.push({a,b})}
 function delNode(id){snap();S.nodes=S.nodes.filter(n=>n.id!==id);S.links=S.links.filter(l=>l.a!==id&&l.b!==id);
   for(const n of S.nodes){if(n.dirOv)delete n.dirOv[id];if(n.turnOv)for(const k in n.turnOv)if(k.split('>').includes(String(id)))delete n.turnOv[k]}
-  S.routes=S.routes.filter(r=>r.gate!==id&&r.site!==id);if(sel===id)sel=null;if(pend===id)pend=null}
+  S.routes=S.routes.filter(r=>r.od!==id&&r.site!==id);for(const k in S.dist)if(k.split('-').includes(String(id)))delete S.dist[k];
+  if(sel===id)sel=null;if(pend===id)pend=null}
 function delLink(a,b){snap();S.links=S.links.filter(l=>!(l.a===a&&l.b===b));
-  for(const [p,q] of[[a,b],[b,a]]){const n=N(p);if(n&&n.dirOv)delete n.dirOv[q];if(n&&n.turnOv)for(const k in n.turnOv)if(k.split('>').includes(String(q)))delete n.turnOv[k]}}
+  for(const[p,q]of[[a,b],[b,a]]){const n=N(p);if(n&&n.dirOv)delete n.dirOv[q];if(n&&n.turnOv)for(const k in n.turnOv)if(k.split('>').includes(String(q)))delete n.turnOv[k]}}
 function routeClick(id){const n=N(id);
-  if(!draft){if(n.kind==='int'){toast('Start a route at a gateway (inbound) or a site access (outbound)');return}draft=[id];return}
+  if(!draft){if(n.kind==='int'){toast('Start at an O/D (inbound) or a site access (outbound)');return}draft=[id];return}
   const last=draft.at(-1);if(id===last)return;
-  if(!linked(last,id)){toast('That node is not connected to '+short(N(last)));return}
+  if(!linked(last,id)){toast('That node is not connected to '+lab(N(last)));return}
   if(!okStep(last,draft.length>1?draft.at(-2):null,id)){toast('That turn is prohibited or a U-turn');return}
-  if(n.kind==='int'){if(draft.includes(id)){toast('Route already passes through '+lab(n));return}draft.push(id);return}
-  const s0=N(draft[0]);if(s0.kind===n.kind){toast('Routes run between a gateway and a site access');return}
-  draft.push(id);snap();const dir=s0.kind==='gate'?'in':'out',gate=dir==='in'?draft[0]:id,site=dir==='in'?id:draft[0];
-  const used=sum(S.routes.filter(r=>r.gate===gate&&r.dir===dir).map(r=>r.share));
-  const r={id:rid(),dir,gate,site,path:draft,share:Math.max(0,100-used)};S.routes.push(r);selR=r.id;draft=null;mode='select';tab='routes';
-  toast(`${dir==='in'?'Inbound':'Outbound'} route added with ${f1(r.share)}% share`);render()}
+  if(n.kind==='int'){if(draft.includes(id)){toast('Path already passes through '+lab(n));return}draft.push(id);return}
+  const s0=N(draft[0]);if(s0.kind===n.kind){toast('Paths run between an O/D and a site access');return}
+  draft.push(id);snap();const dir=s0.kind==='od'?'in':'out',od=dir==='in'?draft[0]:id,site=dir==='in'?id:draft[0];
+  const rs=pairRoutes(site,od,dir),r={id:rid(),dir,od,site,path:draft,share:rs.length?Math.max(0,100-sum(rs.map(share))):100};
+  if(rs.length===1)rs[0].share=100;S.routes.push(r);hl=focusHl=[r.id];draft=null;mode='select';tab='dist';
+  toast(`${dir==='in'?'Inbound':'Outbound'} path added for ${dir==='in'?lab(N(od))+' → '+lab(N(site)):lab(N(site))+' → '+lab(N(od))}`);render()}
 
 sv.addEventListener('pointerdown',e=>{if(e.button!==0)return;const p=pt(e),g=e.target.closest('[data-n]'),nid=g?+g.dataset.n:null,lk=e.target.closest('[data-l]');
-  if(mode==='select'){if(nid){sel=nid;drag={id:nid,moved:false};if(tab!=='setup'&&N(nid).kind==='int')tab='setup'}else{pan={sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};sel=null}
+  if(mode==='select'){if(nid){sel=nid;drag={id:nid,moved:false};if(N(nid).kind!=='site'&&tab==='output')tab='setup'}else{pan={sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y};sel=null;hl=focusHl=[]}
     sv.setPointerCapture(e.pointerId);render();return}
-  if(mode==='int'||mode==='gate'||mode==='site'){sel=nid||addNode(mode,p.x,p.y);tab='setup';render();return}
+  if(mode==='int'||mode==='od'||mode==='site'){sel=nid||addNode(mode,p.x,p.y);tab='setup';render();return}
   if(mode==='link'){if(nid){if(pend==null)pend=nid;else if(nid===pend)pend=null;else{snap();addLink(pend,nid);pend=nid}}
     else{const id=addNode('int',p.x,p.y);if(pend!=null)addLink(pend,id);pend=id}render();return}
   if(mode==='route'){if(nid)routeClick(nid);draw();return}
@@ -360,54 +385,62 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(b.id==='mapb'){S.map=!S.map;draw();save()}
   if(b.id==='fit'){fit();draw()}if(b.id==='und')doUndo()});
 $('#fp').onchange=$('#fd').onchange=()=>draw();
-function doUndo(){if(!undo.length){toast('Nothing to undo');return}S=JSON.parse(undo.pop());sel=null;selR=null;pend=null;draft=null;render()}
+function doUndo(){if(!undo.length){toast('Nothing to undo');return}S=JSON.parse(undo.pop());sel=null;hl=focusHl=[];pend=null;draft=null;render()}
 document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();return}
-  const m={v:'select',i:'int',l:'link',g:'gate',s:'site',r:'route',d:'del'}[e.key.toLowerCase()];if(m&&!e.ctrlKey&&!e.metaKey){setMode(m);return}
+  const m={v:'select',i:'int',l:'link',o:'od',s:'site',p:'route',d:'del'}[e.key.toLowerCase()];if(m&&!e.ctrlKey&&!e.metaKey){setMode(m);return}
   if(e.key==='Escape'){pend=null;draft=null;draw()}
   if((e.key==='Delete'||e.key==='Backspace')&&sel){delNode(sel);render()}});
 
 // ---------- side panel
 const opt=(v,t,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(t)}</option>`;
-function selPanel(){const n=N(sel);if(!n)return`<p class="empty">Select an intersection to set its label, approach directions and turn movements. Select a gateway or site access to edit it.</p>`;
-  if(n.kind==='gate')return`<table><tr><th>Name</th><td colspan="2"><input type="text" data-f="node:${n.id}:name" value="${esc(n.name)}"></td></tr>
-    <tr><th>Inbound %</th><td><input type="number" step="any" data-f="node:${n.id}:inPct" value="${n.inPct}"></td></tr><tr><th>Outbound %</th><td><input type="number" step="any" data-f="node:${n.id}:outPct" value="${n.outPct}"></td></tr></table>`;
-  if(n.kind==='site')return`<table><tr><th>Name</th><td><input type="text" data-f="node:${n.id}:name" value="${esc(n.name)}"></td></tr>
-    <tr><th>Share of inbound trips %</th><td><input type="number" step="any" data-f="node:${n.id}:inShare" value="${n.inShare}"></td></tr><tr><th>Share of outbound trips %</th><td><input type="number" step="any" data-f="node:${n.id}:outShare" value="${n.outShare}"></td></tr></table>
-    <p class="note">Shares only matter when the site has more than one access; they set the default split when routes are generated.</p>`;
-  const ns=nb(n.id);
-  let h=`<table><tr><th>Label (count ID)</th><td><input type="text" data-f="node:${n.id}:label" value="${esc(n.label)}"></td></tr></table>`;
-  if(!ns.length)return h+`<p class="note">Connect roads to this intersection to set its approaches.</p>`;
-  for(const f of ns){const fn=N(f),ad=autoDir(n,f),cd=dirOf(n,f);
+const pairName=(s,o,d)=>d==='in'?`${lab(o)} → ${lab(s)}`:`${lab(s)} → ${lab(o)}`;
+function pathLines(s,o){let h='';
+  for(const d of['in','out']){const rs=pairRoutes(s.id,o.id,d),alt=`<button tabindex="-1" data-a="alt" data-s="${s.id}" data-o="${o.id}" data-d="${d}" title="${rs.length?'Add the next-best alternative path for this pair':'Add a path for this pair'}">+ ${rs.length?'alt':'path'}</button>`;
+    if(!rs.length){h+=`<div class="pl"><span class="d">${d==='in'?'In':'Out'}</span><span class="bad">No path</span>${alt}</div>`;continue}
+    rs.forEach((r,i)=>{const v=validPath(r.path);
+      h+=`<div class="pl" data-hl="${r.id}"><span class="d">${i?'':d==='in'?'In':'Out'}</span><span class="${v?'':'bad'}">${v?'':'Broken: '}${r.path.map(i=>esc(short(N(i)))).join(' › ')}</span>${rs.length>1?`<input type="number" step="any" aria-label="Share of this pair on this path %" data-f="route:${r.id}:share" data-hl="${r.id}" value="${r.share}">%<button tabindex="-1" data-a="rdel" data-r="${r.id}" aria-label="Remove path">✕</button>`:''}${i===rs.length-1?alt:''}</div>`})}
+  return h}
+function distTable(s,only){const os=only?[only]:kinds('od');
+  const ids=(o,d)=>pairRoutes(s.id,o.id,d).map(r=>r.id).join(',');
+  let h=`<table class="dist"><tr><th>O/D</th>${S.sym?`<th class="num">Trips %<small>to and from ${esc(lab(s))}</small></th>`:`<th class="num">Inbound %<small>O/D → ${esc(lab(s))}</small></th><th class="num">Outbound %<small>${esc(lab(s))} → O/D</small></th>`}</tr>`;
+  for(const o of os){const d=S.dist[pk(s.id,o.id)]||{in:0,out:0},both=[ids(o,'in'),ids(o,'out')].filter(Boolean).join(',');
+    h+=`<tr class="od" data-hl="${both}"><td>${esc(lab(o))}</td>`+(S.sym?`<td><input type="number" step="any" aria-label="${esc(lab(o))} distribution %" data-f="dist:${s.id}:${o.id}:in" data-hl="${both}" value="${d.in}"></td>`:
+      `<td><input type="number" step="any" aria-label="${esc(pairName(s,o,'in'))} %" data-f="dist:${s.id}:${o.id}:in" data-hl="${ids(o,'in')}" value="${d.in}"></td><td><input type="number" step="any" aria-label="${esc(pairName(s,o,'out'))} %" data-f="dist:${s.id}:${o.id}:out" data-hl="${ids(o,'out')}" value="${d.out}"></td>`)+`</tr>
+      <tr class="pp" data-hl="${both}"><td colspan="${S.sym?2:3}">${pathLines(s,o)}</td></tr>`}
+  if(!only){const ti=sum(os.map(o=>dget(s.id,o.id,'in'))),to=sum(os.map(o=>dget(s.id,o.id,'out')));
+    h+=`<tr class="tot"><th>${esc(lab(s))} total</th><th class="num" data-tot="${s.id}:in">${f1(ti)}%</th>${S.sym?'':`<th class="num" data-tot="${s.id}:out">${f1(to)}%</th>`}</tr>`}
+  return h+'</table>'}
+function selPanel(){const n=N(sel);if(!n)return`<p class="empty">Select an intersection to set its number, approach directions and turn movements.</p>`;
+  let h=`<table><tr><th>${n.kind==='int'?'Intersection':n.kind==='od'?'O/D':'Site access'} number</th><td><input type="text" data-f="node:${n.id}:label" value="${esc(n.label)}"></td></tr></table>`;
+  if(n.kind==='od'){const ss=kinds('site');return h+(ss.length?ss.map(s=>distTable(s,n)).join(''):`<p class="note">Add a site access to set this O/D's distribution.</p>`)}
+  if(n.kind==='site')return h+`<p class="note">Trips start and end here. Set the distribution on the Distribution tab.</p>`;
+  const ns=nb(n.id);if(!ns.length)return h+`<p class="note">Connect roads to this intersection to set its approaches.</p>`;
+  for(const f of ns){const fn=N(f),ad=autoDir(n,f);
     h+=`<div class="appr"><div class="ah"><span>Approach from ${esc(lab(fn))}</span><select class="s" aria-label="Approach direction" data-f="dir:${n.id}:${f}">${opt('',`Auto (${ad})`,(n.dirOv||{})[f]||'')}${DIRS.map(d=>opt(d,d,(n.dirOv||{})[f]||'')).join('')}</select></div><div class="tm">`;
     for(const t of ns){if(t===f)continue;const at=autoTurn(n,f,t),ct=turnOf(n,f,t),ov=(n.turnOv||{})[f+'>'+t]||'';
-      h+=`<label><span>to ${esc(lab(N(t)))}</span><select class="s" data-f="turn:${n.id}:${f}:${t}">${opt('',`Auto (${TURNS[at]})`,ov)}${Object.entries(TURNS).map(([k,v])=>opt(k,v,ov)).join('')}</select><b>${ct==='X'?'—':cd+ct}</b></label>`}
+      h+=`<label><span>to ${esc(lab(N(t)))}</span><select class="s" data-f="turn:${n.id}:${f}:${t}">${opt('',`Auto (${TURNS[at]})`,ov)}${Object.entries(TURNS).map(([k,v])=>opt(k,v,ov)).join('')}</select><b>${ct==='X'?'—':dirOf(n,f)+ct}</b></label>`}
     h+=`</div></div>`}
-  return h+`<p class="note">Directions come from the drawing; override any approach or turn when the sketch doesn't match how your counts are labelled.</p>`}
-function setupPane(){const gs=kinds('gate'),ss=kinds('site');
-  let h=`<h2>Selected</h2>${selPanel()}
+  return h+`<p class="note">Directions come from the drawing; override any approach or turn to match how your counts are labelled.</p>`}
+function setupPane(){
+  return`<h2>Selected</h2>${selPanel()}
   <h2>Site-generated vehicle trips</h2><table><tr><th></th><th class="num">Inbound</th><th class="num">Outbound</th></tr>
   ${['AM','PM'].map(P=>`<tr><th>${P} peak</th><td><input type="number" step="any" aria-label="${P} inbound" data-f="trip:${P}:in" value="${S.trips[P].in}"></td><td><input type="number" step="any" aria-label="${P} outbound" data-f="trip:${P}:out" value="${S.trips[P].out}"></td></tr>`).join('')}</table>
-  <h2>Gateway distribution</h2>`;
-  h+=gs.length?`<table><tr><th>Gateway</th><th class="num">In %</th><th class="num">Out %</th></tr>${gs.map(g=>`<tr><td>${esc(g.name)}</td><td><input type="number" step="any" aria-label="${esc(g.name)} inbound %" data-f="node:${g.id}:inPct" value="${g.inPct}"></td><td><input type="number" step="any" aria-label="${esc(g.name)} outbound %" data-f="node:${g.id}:outPct" value="${g.outPct}"></td></tr>`).join('')}
-    <tr><th>Total</th><th class="num">${f1(sum(gs.map(g=>g.inPct)))}%</th><th class="num">${f1(sum(gs.map(g=>g.outPct)))}%</th></tr></table>`:`<p class="empty">No gateways yet. Use the Gateway tool to place them at the edges of the study area.</p>`;
-  if(ss.length>1)h+=`<h2>Site access split</h2><table><tr><th>Access</th><th class="num">In %</th><th class="num">Out %</th></tr>${ss.map(s=>`<tr><td>${esc(s.name)}</td><td><input type="number" step="any" data-f="node:${s.id}:inShare" value="${s.inShare}"></td><td><input type="number" step="any" data-f="node:${s.id}:outShare" value="${s.outShare}"></td></tr>`).join('')}</table>`;
-  h+=`<h2>Checks</h2><ul class="chk">${checks().map(([o,t])=>`<li class="${o?'y':'n'}">${esc(t)}</li>`).join('')}</ul>`;
-  return h}
-function routesPane(){const gs=kinds('gate');
-  let h=`<div class="btns"><button class="btn pri" data-a="gen">Auto-generate routes</button><button class="btn" data-a="draw">Draw a route</button></div>
-  <p class="note">Auto-generate finds the shortest legal path from every gateway to every site access, and back. Shares are the % of that gateway's trips using each route. Add an alternative to split a gateway between two paths.</p>`;
-  if(!S.routes.length)return h+`<p class="empty">No routes yet.</p>`;
-  for(const d of['in','out']){h+=`<h2>${d==='in'?'Inbound (gateway → site)':'Outbound (site → gateway)'}</h2>`;
-    for(const g of gs){const rs=S.routes.filter(r=>r.gate===g.id&&r.dir===d),gp=num(d==='in'?g.inPct:g.outPct);if(!rs.length&&!gp)continue;
-      const tot=sum(rs.map(r=>r.share)),good=near(tot,100)||!gp;
-      h+=`<div class="gh">${esc(g.name)}<span>${f1(gp)}% of ${d}bound · <b class="${good?'y':'n'}">routes ${f1(tot)}%</b></span></div>`;
-      for(const r of rs){const v=validPath(r.path);
-        h+=`<div class="rr${r.id===selR?' on':''}" data-r="${r.id}"><span class="p${v?'':' bad'}">${v?'':'Broken: '}${r.path.map(i=>esc(short(N(i)))).join(' › ')}</span>
-        <input type="number" step="any" aria-label="Route share %" data-f="route:${r.id}:share" value="${r.share}"><button data-a="alt" data-r="${r.id}" title="Add the next-best alternative path">+ Alt</button><button data-a="rdel" data-r="${r.id}" aria-label="Delete route">✕</button></div>`}}}
-  return h}
+  <h2>Checks</h2><ul class="chk" id="chk">${chkHtml(checks())}</ul>`}
+const chkHtml=a=>a.map(([o,t])=>`<li class="${o?'y':'n'}">${esc(t)}</li>`).join('');
+const fixHtml=()=>{const bad=checks().filter(c=>!c[0]);return bad.length?`<h2>To fix</h2><ul class="chk">${chkHtml(bad)}</ul>`:''};
+function updateLive(){for(const el of document.querySelectorAll('[data-tot]')){const[s,d]=el.dataset.tot.split(':');el.textContent=f1(sum(kinds('od').map(o=>dget(+s,o.id,d))))+'%'}
+  const c=$('#chk');if(c)c.innerHTML=chkHtml(checks());const fx=$('#fix');if(fx)fx.innerHTML=fixHtml();const ot=$('#otab');if(ot)ot.innerHTML=otabHtml()}
+function distPane(){const ss=kinds('site'),os=kinds('od');
+  let h=`<div class="btns"><button class="btn pri" data-a="gen">Regenerate paths</button><button class="btn" data-a="draw">Draw a path</button></div>
+  <div class="row"><label><input type="checkbox" data-f="sym"${S.sym?' checked':''}> Same distribution inbound and outbound</label></div>
+  <p class="note">Each row is a Site access ↔ O/D pair. Enter the % of all site trips travelling between them; hover or type in a row to highlight its path on the map. Paths are the shortest legal route; add an alternative to split a pair across two routes.</p>`;
+  if(!ss.length||!os.length)return h+`<p class="empty">Place at least one site access and one O/D point on the map.</p>`;
+  for(const s of ss){if(ss.length>1)h+=`<h2>${esc(lab(s))}</h2>`;h+=distTable(s)}
+  if(ss.length>1)h+=`<p class="note">All accesses together should total 100%${S.sym?'':' in each direction'}.</p>`;
+  return h+`<div id="fix">${fixHtml()}</div>`}
 // numeric grid for one output view: volumes (rounded per setting) or fractions for % views
-function grid(mode){const c=cols(),{pct,vol}=calc(),ints=intsSorted(),rows=[],id=n=>/^\d+$/.test(n.label)?+n.label:String(n.label);
+function grid(mode){const c=cols(),{pct,vol}=calc(),ints=kinds('int'),rows=[],id=n=>/^\d+$/.test(n.label)?+n.label:String(n.label);
   if(mode==='vol'){for(const n of ints)for(const P of['AM','PM']){const v=vol[P][n.id]||{};rows.push([id(n),P,...c.map(m=>{const x=v[m]||0;return S.round?Math.round(x):Math.round(x*10)/10})])}
     return{head:['Int','Peak hour',...c],rows,k:2}}
   for(const n of ints){const v=pct[mode][n.id]||{};rows.push([id(n),...c.map(m=>Math.round((v[m]||0)*10000)/10000)])}
@@ -415,84 +448,90 @@ function grid(mode){const c=cols(),{pct,vol}=calc(),ints=intsSorted(),rows=[],id
 function table(){const g=grid(outMode);
   return[g.head,...g.rows.map(r=>r.map((x,i)=>i<g.k?String(x):outMode==='vol'?String(x):f1(x*100)+'%'))]}
 function xlsx(){if(!window.XLSX){toast('Excel library could not load; check your connection');return}
-  const X=XLSX.utils,wb=X.book_new(),gs=kinds('gate');
+  const X=XLSX.utils,wb=X.book_new();
   const sheet=(mode,name)=>{const g=grid(mode),ws=X.aoa_to_sheet([g.head,...g.rows]);
     if(mode!=='vol')g.rows.forEach((r,ri)=>r.forEach((x,ci)=>{if(ci>=g.k){const cell=ws[X.encode_cell({r:ri+1,c:ci})];if(cell)cell.z='0.0%'}}));
-    ws['!cols']=g.head.map((h,i)=>({wch:i===1&&mode==='vol'?10:7}));ws['!freeze']={xSplit:g.k,ySplit:1};X.book_append_sheet(wb,ws,name)};
+    ws['!cols']=g.head.map((h,i)=>({wch:i===1&&mode==='vol'?10:7}));X.book_append_sheet(wb,ws,name)};
   sheet('vol','Volumes');sheet('in','Inbound %');sheet('out','Outbound %');
-  const pc=x=>num(x)/100,aoa=[['Site-generated vehicle trips'],['Peak hour','Inbound','Outbound'],
-    ...['AM','PM'].map(P=>[P,num(S.trips[P].in),num(S.trips[P].out)]),[],
-    ['Gateway distribution'],['Gateway','Inbound %','Outbound %'],...gs.map(g=>[g.name,pc(g.inPct),pc(g.outPct)]),[],
-    ['Routes'],['Direction','Gateway','Site access','Share of gateway trips','Path'],
-    ...S.routes.map(r=>[r.dir==='in'?'Inbound':'Outbound',short(N(r.gate)),short(N(r.site)),pc(r.share),r.path.map(i=>short(N(i))).join(' > ')+(validPath(r.path)?'':' (broken)')]),[],
-    ['Manual overrides'],['Intersection','Approach from','Override']];
-  for(const n of intsSorted()){for(const f in n.dirOv||{})aoa.push([n.label,short(N(+f)),'Approach direction set to '+n.dirOv[f]]);
-    for(const k in n.turnOv||{}){const[f,t]=k.split('>');aoa.push([n.label,short(N(+f)),'Turn to '+short(N(+t))+' set to '+TURNS[n.turnOv[k]]])}}
-  const ws=X.aoa_to_sheet(aoa);
-  for(const ref in ws){if(ref[0]==='!')continue;const c=X.decode_cell(ref),v=aoa[c.r]&&aoa[c.r][c.c];if(typeof v!=='number')continue;
-    const sec=aoa.slice(0,c.r).map(r=>r[0]).filter(x=>['Gateway distribution','Routes','Site-generated vehicle trips'].includes(x)).pop();
-    if(sec==='Gateway distribution'||(sec==='Routes'&&c.c===3))ws[ref].z='0.0%'}
-  ws['!cols']=[{wch:24},{wch:22},{wch:22},{wch:22},{wch:50}];X.book_append_sheet(wb,ws,'Inputs');
+  const pc=x=>num(x)/100,pctCells=[],aoa=[['Site-generated vehicle trips'],['Peak hour','Inbound','Outbound'],
+    ...['AM','PM'].map(P=>[P,num(S.trips[P].in),num(S.trips[P].out)]),[],['Trip distribution (% of all site trips)'],['Site access','O/D','Inbound %','Outbound %']];
+  for(const s of kinds('site'))for(const o of kinds('od')){pctCells.push([aoa.length,2],[aoa.length,3]);aoa.push([lab(s),lab(o),pc(dget(s.id,o.id,'in')),pc(dget(s.id,o.id,'out'))])}
+  aoa.push([],['Paths'],['Direction','From','To','Share of pair','Path']);
+  for(const r of S.routes){pctCells.push([aoa.length,3]);const s=N(r.site),o=N(r.od);
+    aoa.push([r.dir==='in'?'Inbound':'Outbound',lab(r.dir==='in'?o:s),lab(r.dir==='in'?s:o),pc(share(r)),r.path.map(i=>short(N(i))).join(' > ')+(validPath(r.path)?'':' (broken)')])}
+  aoa.push([],['Manual overrides'],['Intersection','Approach from','Override']);
+  for(const n of kinds('int')){for(const f in n.dirOv||{})aoa.push([lab(n),lab(N(+f)),'Approach direction set to '+n.dirOv[f]]);
+    for(const k in n.turnOv||{}){const[f,t]=k.split('>');aoa.push([lab(n),lab(N(+f)),'Turn to '+lab(N(+t))+' set to '+TURNS[n.turnOv[k]]])}}
+  const ws=X.aoa_to_sheet(aoa);for(const[r,c]of pctCells){const cell=ws[X.encode_cell({r,c})];if(cell)cell.z='0.0%'}
+  ws['!cols']=[{wch:22},{wch:16},{wch:16},{wch:14},{wch:44}];X.book_append_sheet(wb,ws,'Inputs');
   XLSX.writeFile(wb,`site-trip-assignment-${today()}.xlsx`)}
-function outputPane(){const rows=table(),k=outMode==='vol'?2:1;
-  let h=`<div class="seg">${[['vol','Volumes'],['in','Inbound %'],['out','Outbound %']].map(([m,t])=>`<button data-a="om" data-m="${m}" aria-pressed="${outMode===m}">${t}</button>`).join('')}</div>
+function otabHtml(){const rows=table(),k=outMode==='vol'?2:1;
+  return`<div class="scroll"><table class="out"><tr>${rows[0].map((x,i)=>`<th class="${i>=k?'num':''}">${esc(x)}</th>`).join('')}</tr>
+  ${rows.slice(1).map(r=>`<tr class="${r[1]==='PM'?'pm':''}">${r.map((x,i)=>`<td class="${i>=k?'num':''}${i>=k&&parseFloat(x)===0?' z':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>
+  ${rows.length<2?'<p class="empty">Draw intersections to see the table.</p>':''}`}
+function outputPane(){
+  return`<div class="seg">${[['vol','Volumes'],['in','Inbound %'],['out','Outbound %']].map(([m,t])=>`<button data-a="om" data-m="${m}" aria-pressed="${outMode===m}">${t}</button>`).join('')}</div>
   <label class="note" for="cols">Movement columns, in your sheet's order</label><input id="cols" type="text" data-f="cols" value="${esc(S.cols)}">
   <div class="row">${outMode==='vol'?`<label><input type="checkbox" data-f="round"${S.round?' checked':''}> Round to whole vehicles</label>`:''}<label><input type="checkbox" data-f="hdr"${S.hdr?' checked':''}> Copy with headers</label></div>
-  <div class="scroll"><table class="out"><tr>${rows[0].map((x,i)=>`<th class="${i>=k?'num':''}">${esc(x)}</th>`).join('')}</tr>
-  ${rows.slice(1).map(r=>`<tr class="${r[1]==='PM'?'pm':''}">${r.map((x,i)=>`<td class="${i>=k?'num':''}${i>=k&&parseFloat(x)===0?' z':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>
-  ${rows.length<2?'<p class="empty">Draw intersections to see the table.</p>':''}
+  <div id="otab">${otabHtml()}</div>
   <div class="btns"><button class="btn pri" data-a="copy">Copy table for Excel</button><button class="btn" data-a="xlsx">Download Excel</button></div>
-  <p class="note">Copy pastes the view shown here as cells. Download Excel saves all three views plus an Inputs tab recording trips, distribution, routes and overrides for the report appendix. Rows follow intersection labels in numeric order.${outMode==='vol'&&S.round?' Rounded movements may not add exactly to the site totals.':''}</p>
+  <p class="note">Copy pastes the view shown here as cells. Download Excel saves all three views plus an Inputs tab recording trips, distribution, paths and overrides for the report appendix.${outMode==='vol'&&S.round?' Rounded movements may not add exactly to the site totals.':''}</p>
   <h2>Project</h2><div class="btns"><button class="btn" data-a="sv">Save project file</button><label class="btn" style="display:inline-flex;align-items:center">Open project file<input type="file" accept=".json" data-a="file" hidden></label><button class="btn" data-a="ex">Load example</button><button class="btn" data-a="new">New blank</button></div>
   <p class="note">The current sketch is also kept in this browser between visits. Save a project file to keep it with the job folder or pass it to a colleague.</p>
-  ${showJson?`<textarea id="js"></textarea>`:''}`;
-  return h}
-function renderSide(){for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.t===tab);
-  $('#pane').innerHTML=tab==='setup'?setupPane():tab==='routes'?routesPane():outputPane()}
+  ${showJson?`<textarea id="js"></textarea>`:''}`}
+function renderSide(){if(tab==='dist'&&!S.routes.length&&kinds('od').length&&kinds('site').length)generate(true);
+  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.t===tab);
+  $('#pane').innerHTML=tab==='setup'?setupPane():tab==='dist'?distPane():outputPane()}
 function render(){draw();renderSide();save()}
 
 function setField(el){const[t,a,b,c]=el.dataset.f.split(':'),v=el.type==='checkbox'?el.checked:el.value;
   if(t==='trip')S.trips[a][b]=num(v);
-  else if(t==='node'){const n=N(+a);if(!n)return;n[b]=['inPct','outPct','inShare','outShare'].includes(b)?num(v):v}
+  else if(t==='node'){const n=N(+a);if(n)n[b]=v}
+  else if(t==='dist'){const d=(S.dist[pk(+a,+b)]??={in:0,out:0});d[c]=num(v)}
   else if(t==='route'){const r=S.routes.find(r=>r.id===+a);if(r)r.share=num(v)}
   else if(t==='dir'){const n=N(+a);n.dirOv??={};if(v)n.dirOv[b]=v;else delete n.dirOv[b]}
   else if(t==='turn'){const n=N(+a);n.turnOv??={};if(v)n.turnOv[b+'>'+c]=v;else delete n.turnOv[b+'>'+c]}
+  else if(t==='sym'){S.sym=v;if(!v)for(const k in S.dist)S.dist[k].out=S.dist[k].in}
   else S[t]=v}
-const side=$('#side');
-side.addEventListener('focusin',e=>{if(e.target.dataset.f)pre=JSON.stringify(S)});
-side.addEventListener('input',e=>{const el=e.target;if(!el.dataset.f||el.tagName==='SELECT'||el.type==='checkbox')return;setField(el);draw();save()});
+const side=$('#side'),hlIds=el=>{const x=el&&el.closest('[data-hl]');return x&&x.dataset.hl?x.dataset.hl.split(',').map(Number):null};
+function setHl(ids){ids=ids||[];if(ids.join()===hl.join())return;hl=ids;draw()}
+side.addEventListener('mouseover',e=>{const ids=hlIds(e.target);if(ids)setHl(ids)});
+side.addEventListener('mouseleave',()=>setHl(focusHl));
+side.addEventListener('focusin',e=>{if(e.target.dataset.f)pre=JSON.stringify(S);const ids=hlIds(e.target);if(ids){focusHl=ids;setHl(ids)}});
+side.addEventListener('input',e=>{const el=e.target;if(!el.dataset.f||el.tagName==='SELECT'||el.type==='checkbox')return;setField(el);draw();updateLive();save()});
 side.addEventListener('change',e=>{const el=e.target;
   if(el.dataset.a==='file'){const f=el.files[0];if(f)f.text().then(t=>load(t));return}
-  if(!el.dataset.f)return;if(pre&&pre!==JSON.stringify(S))undo.push(pre);else if(el.tagName==='SELECT'||el.type==='checkbox')snap();
-  setField(el);pre=null;render()});
+  if(!el.dataset.f)return;
+  if(el.tagName==='SELECT'||el.type==='checkbox'){snap();setField(el);pre=null;render();return}
+  if(pre&&pre!==JSON.stringify(S))undo.push(pre);pre=JSON.stringify(S);save()});
 side.addEventListener('click',e=>{const tb=e.target.closest('[data-t]');if(tb){tab=tb.dataset.t;renderSide();return}
-  const b=e.target.closest('button[data-a]');
-  if(!b){const row=e.target.closest('.rr');if(row&&!e.target.closest('input')){selR=+row.dataset.r===selR?null:+row.dataset.r;render()}return}
-  const a=b.dataset.a,r=S.routes.find(x=>x.id===+b.dataset.r);
-  if(a==='gen'){snap();if(generate()){selR=null;render();toast(`${S.routes.length} routes generated`)}else undo.pop()}
-  else if(a==='draw'){setMode('route');toast('Click a gateway or site access to start the route')}
-  else if(a==='alt'&&r){const p=alternative(r);if(!p){toast('No other legal path between these points');return}snap();const nr={...r,id:rid(),path:p,share:0};S.routes.splice(S.routes.indexOf(r)+1,0,nr);selR=nr.id;render();toast('Alternative added at 0%; split the shares between the two routes')}
-  else if(a==='rdel'&&r){snap();S.routes=S.routes.filter(x=>x!==r);if(selR===r.id)selR=null;render()}
+  const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,r=S.routes.find(x=>x.id===+b.dataset.r);
+  if(a==='gen'){snap();if(generate()){hl=focusHl=[];render();toast('Paths regenerated: shortest legal route for every pair')}else undo.pop()}
+  else if(a==='draw'){setMode('route');toast('Click an O/D or site access to start the path')}
+  else if(a==='alt'){const s=+b.dataset.s,o=+b.dataset.o,d=b.dataset.d,p=alternative(s,o,d);if(!p){toast('No other legal path for this pair; draw one with the Path tool');return}
+    snap();const rs=pairRoutes(s,o,d);if(rs.length===1)rs[0].share=100;const nr={id:rid(),dir:d,od:o,site:s,path:p,share:rs.length?0:100};S.routes.push(nr);hl=focusHl=[nr.id];render();
+    if(rs.length)toast('Alternative added at 0%: split the pair between its paths')}
+  else if(a==='rdel'&&r){snap();S.routes=S.routes.filter(x=>x!==r);hl=focusHl=[];render()}
   else if(a==='om'){outMode=b.dataset.m;renderSide()}
   else if(a==='copy'){const txt=(S.hdr?table():table().slice(1)).map(r=>r.join('\t')).join('\n');copy(txt,'Table copied: paste into your sheet')}
   else if(a==='xlsx')xlsx()
   else if(a==='sv')dl(JSON.stringify(S,null,1),`trip-assignment-${today()}.json`,'application/json')
   else if(a==='ex'){snap();example();fit();render();toast('Example loaded')}
-  else if(a==='new'){snap();S=blank();sel=selR=pend=null;draft=null;fit();render()}});
+  else if(a==='new'){snap();const k=S.anchor;S=blank();S.anchor=k;sel=pend=null;hl=focusHl=[];draft=null;fit();render()}});
 const today=()=>new Date().toISOString().slice(0,10);
 function dl(text,name,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function copy(t,msg){navigator.clipboard.writeText(t).then(()=>toast(msg),()=>{showJson=true;renderSide();const ta=$('#js');ta.value=t;ta.select();toast('Clipboard blocked: the table is selected below, press Ctrl+C')})}
-function load(t){try{const o=JSON.parse(t);if(!o||!Array.isArray(o.nodes)||!Array.isArray(o.links))throw 0;snap();S={...blank(),...o};sel=selR=pend=null;draft=null;showJson=false;fit();render();toast('Project loaded')}catch(e){toast('That text is not a saved project')}}
+function load(t){try{const o=JSON.parse(t);if(!o||!Array.isArray(o.nodes)||!Array.isArray(o.links))throw 0;snap();S={...blank(),...o};sel=pend=null;hl=focusHl=[];draft=null;showJson=false;fit();render();toast('Project loaded')}catch(e){toast('That file is not a saved project')}}
 
-function example(){const s=blank();S=s;const add=(kind,x,y,o)=>{const n={id:s.nid++,kind,x,y,dirOv:{},turnOv:{},...o};s.nodes.push(n);return n.id};
-  const i3=add('int',400,140,{label:'3'}),i2=add('int',400,300,{label:'2'}),i1=add('int',400,460,{label:'1'}),i4=add('int',620,300,{label:'4'});
-  const gN=add('gate',400,20,{name:'North, Main St',inPct:30,outPct:30}),gS=add('gate',400,580,{name:'South, Main St',inPct:25,outPct:25}),
-    gO=add('gate',200,460,{name:'West, Oak Rd',inPct:10,outPct:10}),gW=add('gate',200,300,{name:'West, Elm Ave',inPct:20,outPct:20}),
-    gE=add('gate',820,300,{name:'East, Elm Ave',inPct:15,outPct:15}),st=add('site',620,420,{name:'Site driveway',inShare:100,outShare:100});
-  for(const[a,b]of[[gN,i3],[i3,i2],[i2,i1],[i1,gS],[gO,i1],[gW,i2],[i2,i4],[i4,gE],[i4,st]])s.links.push({a,b});
-  s.trips={AM:{in:40,out:110},PM:{in:105,out:60}};generate()}
+function example(){const s=blank();s.anchor=S.anchor||s.anchor;S=s;let c={int:0,od:0,site:0};
+  const add=(kind,x,y)=>{const n={id:s.nid++,kind,x,y,label:String(++c[kind]),dirOv:{},turnOv:{}};s.nodes.push(n);return n.id};
+  const i1=add('int',400,460),i2=add('int',400,300),i3=add('int',400,140),i4=add('int',620,300);
+  const o1=add('od',400,20),o2=add('od',400,580),o3=add('od',200,460),o4=add('od',200,300),o5=add('od',820,300),a1=add('site',620,420);
+  for(const[a,b]of[[o1,i3],[i3,i2],[i2,i1],[i1,o2],[o3,i1],[o4,i2],[i2,i4],[i4,o5],[i4,a1]])s.links.push({a,b});
+  [[o1,30],[o2,25],[o3,10],[o4,20],[o5,15]].forEach(([o,p])=>s.dist[pk(a1,o)]={in:p,out:p});
+  s.trips={AM:{in:40,out:110},PM:{in:105,out:60}};generate(true)}
 
-let stored=null;try{stored=localStorage.getItem('trip-assigner-v1')}catch(e){}
+let stored=null;try{stored=localStorage.getItem('trip-assigner-v2')}catch(e){}
 if(stored){try{S={...blank(),...JSON.parse(stored)}}catch(e){example()}}else example();
 requestAnimationFrame(()=>{fit();render()});
 }
